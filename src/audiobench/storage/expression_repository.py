@@ -89,8 +89,10 @@ class ExpressionRepository:
             The created ExpressionRecord.
         """
         import hashlib
+        from audiobench.memory.fingerprint import compute_minhash
 
         content_hash = hashlib.sha256(content.encode("utf-8")).hexdigest()
+        text_fingerprint = compute_minhash(content)
 
         with get_session() as session:
             # Check for existing semantic content within this source_type to prevent duplication.
@@ -146,6 +148,7 @@ class ExpressionRepository:
                 privacy_tier=privacy_tier,
                 chapter_id=chapter_id,
                 calibration_key=calibration_key,
+                text_fingerprint=text_fingerprint,
             )
             session.add(record)
             session.commit()

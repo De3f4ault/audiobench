@@ -245,7 +245,8 @@ def retrieve_synthesis_context(
 
         rows = session.execute(
             text(f"""
-                SELECT e.id, e.work_id, e.content, w.title, w.author, e.source_type, sq.query_text, ss.title
+                SELECT e.id, e.work_id, e.content, w.title, w.author, e.source_type, sq.query_text, ss.title,
+                       e.text_fingerprint
                 FROM expressions e
                 LEFT JOIN works w ON e.work_id = w.id
                 LEFT JOIN search_queries sq ON (e.source_type = 'search_synthesis' AND e.source_id = sq.id)
@@ -258,7 +259,7 @@ def retrieve_synthesis_context(
     candidate_pool: list[dict[str, Any]] = []
     seen_eids: set[int] = set()
 
-    for r_eid, r_wid, r_content, r_title, r_author, r_st, r_sq, r_ss in rows:
+    for r_eid, r_wid, r_content, r_title, r_author, r_st, r_sq, r_ss, r_fp in rows:
         if not is_linkable_chunk(r_content):
             continue
         if not hnsw.has_item(r_eid):
@@ -288,6 +289,7 @@ def retrieve_synthesis_context(
             "is_clique_partner": False,
             "source_type": r_st or "audio_transcript",
             "is_playable": is_playable,
+            "text_fingerprint": r_fp,
         })
         seen_eids.add(r_eid)
 
@@ -323,7 +325,8 @@ def retrieve_synthesis_context(
                     SELECT 
                         CASE WHEN r.from_expression_id IN ({seed_placeholders}) THEN r.to_expression_id ELSE r.from_expression_id END as neighbor_id,
                         r.weight,
-                        e2.work_id, e2.content, w2.title, w2.author, e2.source_type, sq.query_text, ss.title
+                        e2.work_id, e2.content, w2.title, w2.author, e2.source_type, sq.query_text, ss.title,
+                        e2.text_fingerprint
                     FROM expression_relations r
                     JOIN expressions e2 ON e2.id = (CASE WHEN r.from_expression_id IN ({seed_placeholders}) THEN r.to_expression_id ELSE r.from_expression_id END)
                     LEFT JOIN works w2 ON e2.work_id = w2.id
@@ -339,7 +342,7 @@ def retrieve_synthesis_context(
                 seed_params,
             ).fetchall()
 
-        for t_eid, weight, g_wid, g_content, g_title, g_author, g_st, g_sq, g_ss in graph_rows:
+        for t_eid, weight, g_wid, g_content, g_title, g_author, g_st, g_sq, g_ss, g_fp in graph_rows:
             if t_eid in seen_eids:
                 continue
             if not is_linkable_chunk(g_content):
@@ -378,6 +381,7 @@ def retrieve_synthesis_context(
                 "is_clique_partner": False,
                 "source_type": g_st or "audio_transcript",
                 "is_playable": is_playable,
+                "text_fingerprint": g_fp,
             })
             seen_eids.add(t_eid)
 
@@ -472,6 +476,7 @@ def retrieve_synthesis_context(
         # genuine triangle — but two identical known authors do.
         eid_to_wid = {c["expression_id"]: c["work_id"] for c in candidate_pool}
         eid_to_author = {c["expression_id"]: c["author"] for c in candidate_pool}
+        eid_to_fp = {c["expression_id"]: c.get("text_fingerprint") for c in candidate_pool}
         clique_members: set[int] = set()
         for u in pool_eids:
             neighbors = adj.get(u, set())
@@ -489,8 +494,23 @@ def retrieve_synthesis_context(
                                     a for a in (eid_to_author.get(u), eid_to_author.get(v), eid_to_author.get(w))
                                     if a and a not in UNKNOWN_BUCKET_SENTINEL
                                 }
-                                if len(known_authors) >= 2:
-                                    clique_members.update([u, v, w])
+                                if len(known_authors) < 2:
+                                    continue
+                                # Fingerprint-based duplicate filter: if any two nodes in the
+                                # triangle share a MinHash fingerprint, they are textually
+                                # identical (same underlying text across different work_ids —
+                                # e.g. three audio editions of Psalm 103). That is not
+                                # independent corroboration; skip the triangle.
+                                fp_u = eid_to_fp.get(u)
+                                fp_v = eid_to_fp.get(v)
+                                fp_w = eid_to_fp.get(w)
+                                known_fps = [
+                                    fp for fp in (fp_u, fp_v, fp_w)
+                                    if fp and fp not in ("SHORT", "None")
+                                ]
+                                if len(known_fps) != len(set(known_fps)):
+                                    continue  # textual duplicate — not genuine triadic consensus
+                                clique_members.update([u, v, w])
 
         if clique_members:
             for item in candidate_pool:

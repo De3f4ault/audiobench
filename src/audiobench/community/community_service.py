@@ -678,6 +678,7 @@ def get_related_schools(conn: Any, community_id: int, limit: int = 5) -> List[Di
 def get_cross_school_bridge_pairs(conn: Any, community_id: int, limit: int = 4) -> List[Dict[str, Any]]:
     """Query top individual semantic bridge edges connecting inside expressions to outside expressions."""
     from audiobench.community.compute_medoids import is_clean_candidate_chunk, format_sample_passage
+    from audiobench.memory.fingerprint import minhash_similar
 
     cur = conn.cursor()
     cur.execute(
@@ -686,7 +687,8 @@ def get_cross_school_bridge_pairs(conn: Any, community_id: int, limit: int = 4) 
             e_in.id, w_in.title, w_in.author, e_in.content, e_in.community_id, e_in.source_id,
             e_ext.id, w_ext.title, w_ext.author, e_ext.content, e_ext.community_id, e_ext.source_id,
             ec_ext.name,
-            er.weight
+            er.weight,
+            e_in.text_fingerprint, e_ext.text_fingerprint
         FROM expression_relations er
         JOIN expressions e_in ON (er.from_expression_id = e_in.id OR er.to_expression_id = e_in.id)
         JOIN expressions e_ext ON (
@@ -708,12 +710,18 @@ def get_cross_school_bridge_pairs(conn: Any, community_id: int, limit: int = 4) 
     seen_in_nodes = set()
     seen_ext_nodes = set()
     for row in cur.fetchall():
-        in_id, in_title, in_author, in_content, in_cid, in_src, ext_id, ext_title, ext_author, ext_content, ext_cid, ext_src, ext_cname, weight = row
+        in_id, in_title, in_author, in_content, in_cid, in_src, ext_id, ext_title, ext_author, ext_content, ext_cid, ext_src, ext_cname, weight, in_fp, ext_fp = row
         if in_id in seen_in_nodes or ext_id in seen_ext_nodes:
             continue
         if not is_clean_candidate_chunk(in_content, min_length=80):
             continue
         if not is_clean_candidate_chunk(ext_content, min_length=80):
+            continue
+        # Fingerprint filter: skip pairs where both passages are textually identical.
+        # These are cross-school edges that look like bridges but are really the same
+        # underlying text appearing in two communities (e.g. the same scripture narrated
+        # by two speakers assigned to different schools).
+        if minhash_similar(in_fp, ext_fp):
             continue
         seen_in_nodes.add(in_id)
         seen_ext_nodes.add(ext_id)

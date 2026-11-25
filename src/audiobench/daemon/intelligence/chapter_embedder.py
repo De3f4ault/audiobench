@@ -24,6 +24,7 @@ from audiobench.core.db_session import get_session
 from audiobench.core.logger_factory import get_logger
 from audiobench.daemon.intelligence.scheduler import IntelligenceTask
 from audiobench.memory.context_prefix import build_context_prefix
+from audiobench.memory.fingerprint import compute_minhash
 
 if TYPE_CHECKING:
     from audiobench.memory.memory_store import MemoryStore
@@ -155,12 +156,13 @@ class ChapterEmbedder(IntelligenceTask):
                 ).scalar()
 
                 if existing_expr_id is None:
+                    chapter_fp = compute_minhash(clean_content)
                     session.execute(
                         sql_text("""
                             INSERT INTO expressions (
-                                content, content_hash, source_type, source_id, work_id, chapter_id, graph_role, privacy_tier, created_at
+                                content, content_hash, source_type, source_id, work_id, chapter_id, graph_role, privacy_tier, created_at, text_fingerprint
                             ) VALUES (
-                                :content, :content_hash, 'chapter_summary', :cid, :work_id, :cid, 'sweep_passage', 0, :now
+                                :content, :content_hash, 'chapter_summary', :cid, :work_id, :cid, 'sweep_passage', 0, :now, :fp
                             )
                         """),
                         {
@@ -169,6 +171,7 @@ class ChapterEmbedder(IntelligenceTask):
                             "cid": cid,
                             "work_id": work_id,
                             "now": datetime.now(UTC),
+                            "fp": chapter_fp,
                         },
                     )
                     expr_id = session.execute(sql_text("SELECT last_insert_rowid()")).scalar()

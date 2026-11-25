@@ -444,6 +444,11 @@ class ExpressionRecord(Base):
     calibration_key: Mapped[str | None] = mapped_column(
         String(64), nullable=True, index=True
     )
+    # MinHash fingerprint for near-duplicate detection (128 permutations, space-separated ints).
+    # NULL = not yet fingerprinted (unknown provenance — treated conservatively by clique filter).
+    # 'SHORT' = content too short to fingerprint reliably (< 120 chars).
+    # Set at ingest time by expression_repository.register(); backfilled for existing rows.
+    text_fingerprint: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=lambda: datetime.now(UTC), index=True
     )
