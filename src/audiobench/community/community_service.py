@@ -599,7 +599,14 @@ def get_active_school_ids(conn: Any) -> List[Tuple[int, str]]:
 
 
 def get_related_schools(conn: Any, community_id: int, limit: int = 5) -> List[Dict[str, Any]]:
-    """Query macro inter-community edge bundles connecting community_id to neighboring schools."""
+    """Query macro inter-community edge bundles connecting community_id to neighboring schools.
+
+    Returns edge_count (raw edges), coupling_weight (sum of weights), avg_weight,
+    distinct_author_count (unique authors contributing cross-school edges), and
+    top_author (the author with the most edges in the bundle).  The distinct_author_count
+    and top_author fields allow callers to disclose when coupling is inflated by a single
+    author's material being distributed across both communities.
+    """
     cur = conn.cursor()
     cur.execute(
         """
@@ -608,10 +615,14 @@ def get_related_schools(conn: Any, community_id: int, limit: int = 5) -> List[Di
             ec.name,
             COUNT(*) as edge_count,
             SUM(er.weight) as total_weight,
-            AVG(er.weight) as avg_weight
+            AVG(er.weight) as avg_weight,
+            COUNT(DISTINCT COALESCE(w1.author, '')) as distinct_authors_side1,
+            COUNT(DISTINCT COALESCE(w2.author, '')) as distinct_authors_side2
         FROM expression_relations er
         JOIN expressions e1 ON er.from_expression_id = e1.id
         JOIN expressions e2 ON er.to_expression_id = e2.id
+        LEFT JOIN works w1 ON e1.work_id = w1.id
+        LEFT JOIN works w2 ON e2.work_id = w2.id
         JOIN expression_communities ec ON (CASE WHEN e1.community_id = ? THEN e2.community_id ELSE e1.community_id END) = ec.community_id
         WHERE ((e1.community_id = ? AND e2.community_id != ?) OR (e2.community_id = ? AND e1.community_id != ?))
           AND er.relation_type = 'semantic'
@@ -623,16 +634,45 @@ def get_related_schools(conn: Any, community_id: int, limit: int = 5) -> List[Di
         """,
         (community_id, community_id, community_id, community_id, community_id, community_id, limit),
     )
-    return [
-        {
-            "community_id": r[0],
-            "name": r[1] or f"School #{r[0]}",
-            "edge_count": r[2],
-            "coupling_weight": float(r[3]),
-            "avg_weight": float(r[4]),
-        }
-        for r in cur.fetchall()
-    ]
+    rows = cur.fetchall()
+
+    results = []
+    for r in rows:
+        other_cid, name, edge_count, total_weight, avg_weight, da1, da2 = r
+        distinct_authors = max(int(da1 or 0), int(da2 or 0))
+
+        # Find the top contributing author for this cross-school bundle.
+        cur.execute(
+            """
+            SELECT COALESCE(w1.author, w2.author, 'Unknown') as author, COUNT(*) as cnt
+            FROM expression_relations er
+            JOIN expressions e1 ON er.from_expression_id = e1.id
+            JOIN expressions e2 ON er.to_expression_id = e2.id
+            LEFT JOIN works w1 ON e1.work_id = w1.id
+            LEFT JOIN works w2 ON e2.work_id = w2.id
+            WHERE ((e1.community_id = ? AND e2.community_id = ?) OR (e2.community_id = ? AND e1.community_id = ?))
+              AND er.relation_type = 'semantic'
+              AND er.weight >= 0.78
+            GROUP BY author
+            ORDER BY cnt DESC
+            LIMIT 1
+            """,
+            (community_id, other_cid, community_id, other_cid),
+        )
+        top_row = cur.fetchone()
+        top_author = top_row[0] if top_row else None
+
+        results.append({
+            "community_id": other_cid,
+            "name": name or f"School #{other_cid}",
+            "edge_count": edge_count,
+            "coupling_weight": float(total_weight),
+            "avg_weight": float(avg_weight),
+            "distinct_author_count": distinct_authors,
+            "top_author": top_author,
+        })
+
+    return results
 
 
 def get_cross_school_bridge_pairs(conn: Any, community_id: int, limit: int = 4) -> List[Dict[str, Any]]:

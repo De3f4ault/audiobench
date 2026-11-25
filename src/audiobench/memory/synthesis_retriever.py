@@ -465,8 +465,13 @@ def retrieve_synthesis_context(
             adj[u].add(v)
             adj[v].add(u)
 
-        # Detect 3-cliques: u - v - w with 3 distinct works
+        # Detect 3-cliques: u - v - w with 3 distinct works AND >= 2 distinct known authors.
+        # Work-ID distinctness prevents same-work triangles.
+        # Author distinctness prevents Greene-Greene-X false consensus.
+        # Uses >= 2 known authors (not == 3) so unknown/unattributed works don't block a
+        # genuine triangle — but two identical known authors do.
         eid_to_wid = {c["expression_id"]: c["work_id"] for c in candidate_pool}
+        eid_to_author = {c["expression_id"]: c["author"] for c in candidate_pool}
         clique_members: set[int] = set()
         for u in pool_eids:
             neighbors = adj.get(u, set())
@@ -476,8 +481,16 @@ def retrieve_synthesis_context(
                     for w in common:
                         if w > v:
                             wu, wv, ww = eid_to_wid.get(u), eid_to_wid.get(v), eid_to_wid.get(w)
-                            if wu and wv and ww and wu != wv and wv != ww and wu != ww:
-                                clique_members.update([u, v, w])
+                            if wu and wv and ww and len({wu, wv, ww}) == 3:
+                                # Author-set check: require >= 2 distinct known authors.
+                                # UNKNOWN_BUCKET_SENTINEL authors are excluded from the set
+                                # so they don't artificially inflate author diversity.
+                                known_authors = {
+                                    a for a in (eid_to_author.get(u), eid_to_author.get(v), eid_to_author.get(w))
+                                    if a and a not in UNKNOWN_BUCKET_SENTINEL
+                                }
+                                if len(known_authors) >= 2:
+                                    clique_members.update([u, v, w])
 
         if clique_members:
             for item in candidate_pool:

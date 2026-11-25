@@ -387,7 +387,7 @@ def generate_smart_bookmark_card(
 
             if inter_edges:
                 b1_id, b2_id, b1_author, b2_author = inter_edges
-                if b1_author and b2_author and b1_author != author and b2_author != author:
+                if len({author, b1_author, b2_author}) == 3:
                     consensus_triangle = [author, b1_author, b2_author]
                     for b in dialectic_bridges:
                         if b.target_expression_id in (b1_id, b2_id):

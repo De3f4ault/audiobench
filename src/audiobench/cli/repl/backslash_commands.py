@@ -1576,9 +1576,14 @@ def _show_school_related(session: ReplSession, cid: int, args: str) -> None:
     console.print(f"  [{BOLD}]Connected Schools (Macro Coupling)[/]")
     if related_schools:
         for rs in related_schools:
+            distinct_authors = rs.get("distinct_author_count")
+            top_author = rs.get("top_author")
+            author_note = ""
+            if distinct_authors is not None and top_author:
+                author_note = f" · {distinct_authors} distinct author(s) · top: {top_author}"
             console.print(
                 f"    [{ACCENT}]• School #{rs['community_id']:02d}:[/] [{BOLD}]{rs['name']}[/] "
-                f"[{DIM}]({rs['edge_count']} bundle edges · coupling: {rs['coupling_weight']:.1f} · avg: {rs['avg_weight']:.2f})[/]"
+                f"[{DIM}]({rs['edge_count']} bundle edges · coupling: {rs['coupling_weight']:.1f} · avg: {rs['avg_weight']:.2f}{author_note})[/]"
             )
     else:
         console.print(f"    [{DIM}](No external school connections found above threshold)[/]")
@@ -1586,13 +1591,13 @@ def _show_school_related(session: ReplSession, cid: int, args: str) -> None:
 
     # 2. Micro Semantic Bridge Pairs (Two-Column Book Mode)
     console.print(
-        f"  [{BOLD}]Semantic Bridge Passages[/] "
-        f"[{DIM}]({len(bridge_pairs)} cross-school bridge pairs · {'2-column book mode' if use_book else 'single column'})[/]"
+        f"  [{BOLD}]High-Similarity Passages[/] "
+        f"[{DIM}]({len(bridge_pairs)} cross-school high-similarity pairs · {'2-column book mode' if use_book else 'single column'})[/]"
     )
     console.print(f"  [{DIM}]{'─' * border_w}[/]\n")
 
     if not bridge_pairs:
-        console.print(f"    [{DIM}](No direct semantic bridge expressions found above 0.78 similarity)[/]\n")
+        console.print(f"    [{DIM}](No high-similarity cross-school passages found above 0.78 similarity)[/]\n")
         console.print(
             f"  [{DIM}]Quick actions:[/]  "
             f"[{ACCENT}]\\focus school <id>[/] [{DIM}]switch school focus[/]  •  "
