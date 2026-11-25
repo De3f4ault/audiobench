@@ -151,6 +151,7 @@ def test_chat_repl_restored_model_fallback(monkeypatch, db_session):
     mock_client.is_available.return_value = True
     mock_client.list_models.return_value = ["gpt-oss:120b-cloud", "gemma3:4b"]
 
+    monkeypatch.setattr("audiobench.chat.chat_session.create_chat_client", lambda *a, **kw: mock_client)
     monkeypatch.setattr("audiobench.chat.chat_repl.OllamaClient", lambda **kw: mock_client)
 
     repl = ChatREPL(resume_id=cid)
@@ -372,6 +373,150 @@ def test_chat_repl_resume_rehydrates_search_fragments_and_citations(db_session, 
     # Summary should state fragments rather than 'No transcripts loaded'
     summary = repl.session.get_context_summary()
     assert "1 search fragment for 'geese flying'" in summary[0]
+
+
+def test_show_session_picker_navigation(monkeypatch):
+    """Test show_session_picker handles n, numeric selection, cancel, and invalid inputs."""
+    from rich.console import Console
+    import io
+    from audiobench.cli.shared.session_picker import show_session_picker
+
+    console = Console(file=io.StringIO())
+    sessions = [
+        {"id": 81, "title": "First Session", "created_at": "2026-11-20T10:00:00", "detail": "5 msgs"},
+        {"id": 82, "title": "Second Session", "created_at": "2026-11-21T10:00:00", "detail": "3 msgs"},
+    ]
+
+    import builtins
+
+    # 'n' should return None (new session)
+    monkeypatch.setattr(builtins, "input", lambda prompt="": "n")
+    assert show_session_picker(console, sessions, noun="conversation") is None
+
+    # '1' should return first session ID
+    monkeypatch.setattr(builtins, "input", lambda prompt="": "1")
+    assert show_session_picker(console, sessions, noun="conversation") == 81
+
+    # '#82' should return session 82
+    monkeypatch.setattr(builtins, "input", lambda prompt="": "#82")
+    assert show_session_picker(console, sessions, noun="conversation") == 82
+
+    # 'q' or 'cancel' should raise KeyboardInterrupt
+    monkeypatch.setattr(builtins, "input", lambda prompt="": "q")
+    with pytest.raises(KeyboardInterrupt):
+        show_session_picker(console, sessions, noun="conversation")
+
+    # invalid selection should raise KeyboardInterrupt
+    monkeypatch.setattr(builtins, "input", lambda prompt="": "999")
+    with pytest.raises(KeyboardInterrupt):
+        show_session_picker(console, sessions, noun="conversation")
+
+
+def test_chat_repl_slash_sessions_switch_to_new(monkeypatch, db_session):
+    """When in an active session with transcripts and messages, picking 'n' starts a new session."""
+    from unittest.mock import MagicMock
+    from audiobench.chat.chat_repl import ChatREPL
+    from audiobench.chat.chat_store import ChatRepository
+
+    repo = ChatRepository()
+    cid = repo.create_conversation(model="gpt-oss:120b-cloud", title="Old Session")
+    repo.add_message(cid, "user", "What is the main idea?")
+    repo.add_message(cid, "assistant", "Here is the summary.")
+
+    mock_client = MagicMock()
+    mock_client.is_available.return_value = True
+    monkeypatch.setattr("audiobench.chat.chat_session.create_chat_client", lambda *a, **kw: mock_client)
+
+    repl = ChatREPL(resume_id=cid)
+    # Load transcripts into current session
+    fake_tx = {
+        "id": 3059,
+        "file_name": "lecture.mp3",
+        "word_count": 100,
+        "full_text": "Sample lecture text.",
+        "segments": [],
+    }
+    repl.session.load_transcripts([fake_tx])
+    repl._active_citations = [("lecture.mp3", 10.0)]
+
+    assert repl.session.conversation_id == cid
+    assert len(repl.session._transcripts) == 1
+    assert len(repl.session.messages) == 2
+    assert len(repl._active_citations) == 1
+
+    # Simulate show_session_picker returning None (user typed 'n')
+    monkeypatch.setattr("audiobench.cli.shared.session_picker.show_session_picker", lambda *a, **kw: None)
+
+    handled = repl._handle_slash_command("/sessions")
+    assert handled is False
+
+    # After selecting 'n', state must be completely reset
+    assert repl.session.conversation_id is None
+    assert repl.session.turn_count == 0
+    assert len(repl.session.messages) == 0
+    assert len(repl.session._transcripts) == 0
+    assert len(repl.session._transcript_ids) == 0
+    assert len(repl._active_citations) == 0
+    assert repl.session.get_context_summary() == ["No transcripts loaded (use /load <ID>)"]
+
+
+def test_chat_repl_slash_sessions_switch_to_existing(monkeypatch, db_session):
+    """Switching to an existing session restores its state, transcripts, and citations."""
+    from unittest.mock import MagicMock
+    from audiobench.chat.chat_repl import ChatREPL
+    from audiobench.chat.chat_store import ChatRepository
+
+    repo = ChatRepository()
+    c1 = repo.create_conversation(model="gpt-oss:120b-cloud", title="Session 1")
+    repo.add_message(c1, "user", "Hello 1")
+    repo.add_message(c1, "assistant", "Response 1")
+
+    c2 = repo.create_conversation(model="gpt-oss:120b-cloud", title="Session 2")
+    repo.add_message(c2, "user", "Hello 2")
+    repo.add_message(c2, "assistant", "Response 2 with timestamp [01:30].")
+
+    mock_client = MagicMock()
+    mock_client.is_available.return_value = True
+    monkeypatch.setattr("audiobench.chat.chat_session.create_chat_client", lambda *a, **kw: mock_client)
+
+    repl = ChatREPL(resume_id=c1)
+    assert repl.session.conversation_id == c1
+
+    # Switch to c2
+    monkeypatch.setattr("audiobench.cli.shared.session_picker.show_session_picker", lambda *a, **kw: c2)
+    handled = repl._handle_slash_command("/sessions")
+    assert handled is False
+
+    assert repl.session.conversation_id == c2
+    assert len(repl.session.messages) == 2
+    assert repl._active_citations == [("01:30", 90.0)]
+
+
+def test_chat_repl_slash_sessions_already_new_and_already_in_session(monkeypatch, db_session):
+    """Picking 'n' while already in an empty new session or picking current session does nothing."""
+    from unittest.mock import MagicMock
+    from audiobench.chat.chat_repl import ChatREPL
+
+    mock_client = MagicMock()
+    mock_client.is_available.return_value = True
+    monkeypatch.setattr("audiobench.chat.chat_session.create_chat_client", lambda *a, **kw: mock_client)
+
+    repl = ChatREPL()  # brand new empty session
+    assert repl.session.conversation_id is None
+
+    # User picks 'n' while already in new conversation
+    monkeypatch.setattr("audiobench.cli.shared.session_picker.show_session_picker", lambda *a, **kw: None)
+    handled = repl._handle_slash_command("/sessions")
+    assert handled is False
+    assert repl.session.conversation_id is None
+
+    # Set an ID and pick the same ID
+    repl.session._conversation_id = 999
+    monkeypatch.setattr("audiobench.cli.shared.session_picker.show_session_picker", lambda *a, **kw: 999)
+    handled = repl._handle_slash_command("/sessions")
+    assert handled is False
+    assert repl.session.conversation_id == 999
+
 
 
 

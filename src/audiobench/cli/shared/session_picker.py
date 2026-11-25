@@ -69,13 +69,18 @@ def show_session_picker(
     if ans == "n":
         return None
 
+    if ans in ("q", "quit", "cancel"):
+        console.print("  [dim]Cancelled.[/dim]")
+        raise KeyboardInterrupt()
+
     raw_ans = ans.lstrip("#")
     if raw_ans.isdigit():
         val = int(raw_ans)
         if ans.startswith("#"):
             # Direct ID lookup (within the provided list)
             match = next((s for s in sessions if s["id"] == val), None)
-            return match["id"] if match else None
+            if match:
+                return match["id"]
         else:
             # 1-indexed list position
             if 1 <= val <= len(sessions):
@@ -83,6 +88,8 @@ def show_session_picker(
             else:
                 # Numeric fallback: treat as raw ID
                 match = next((s for s in sessions if s["id"] == val), None)
-                return match["id"] if match else None
+                if match:
+                    return match["id"]
 
-    return None
+    console.print("  [dim]Invalid selection.[/dim]")
+    raise KeyboardInterrupt()

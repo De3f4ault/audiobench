@@ -1061,6 +1061,13 @@ class ChatREPL:
         elif command == "/clear":
             self._pause_session_playback(reason="switch")
             self.session.clear_history()
+            self.preloaded_fragments = None
+            self.preloaded_title = None
+            self.preloaded_query = None
+            self.preloaded_answer = None
+            self.search_session_id = None
+            self.search_query_id = None
+            self._active_citations = []
             console.print(
                 f"  [{SUCCESS}]✓ Conversation cleared (new session #{self.session.conversation_id})[/]"
             )
@@ -1218,7 +1225,11 @@ class ChatREPL:
             except KeyboardInterrupt:
                 return False
 
-            if chosen_id is not None and chosen_id != self.session.conversation_id:
+            if chosen_id is not None:
+                if chosen_id == self.session.conversation_id:
+                    console.print(f"  [{DIM}]Already in conversation #{chosen_id}[/]")
+                    return False
+
                 self._pause_session_playback(reason="switch")
                 self.session = ChatSession(
                     client=self.session._client,
@@ -1227,9 +1238,58 @@ class ChatREPL:
                     temperature=self.session._temperature,
                     conversation_id=chosen_id,
                     show_thinking=self.session.show_thinking,
+                    session_type=self.session_type,
                 )
                 self.session.restore_from_db(tx_repo=self.tx_repo)
+                self.preloaded_fragments = None
+                self.preloaded_title = None
+                self.preloaded_query = None
+                self.preloaded_answer = None
+                self.search_session_id = None
+                self.search_query_id = None
+                self._active_citations = []
+                if self.session.messages:
+                    from audiobench.playback.controls import extract_timestamps
+
+                    for msg in reversed(self.session.messages):
+                        if msg.get("role") == "assistant" and msg.get("content"):
+                            cited = extract_timestamps(msg["content"])
+                            if cited:
+                                self._active_citations = cited
+                                break
                 console.print(f"  [{SUCCESS}]✓ Switched to conversation #{chosen_id}[/]")
+                return False
+
+            # chosen_id is None: User explicitly chose 'n' for a new conversation
+            is_already_empty_new = (
+                self.session.conversation_id is None
+                and not self.session.messages
+                and not self.session._transcripts
+                and not getattr(self.session, "_injected_fragments", None)
+            )
+            if is_already_empty_new:
+                console.print(f"  [{DIM}]Already in a new conversation[/]")
+                return False
+
+            self._pause_session_playback(reason="switch")
+            self.session = ChatSession(
+                client=self.session._client,
+                chat_repo=self.chat_repo,
+                model=self.session.model,
+                temperature=self.session._temperature,
+                conversation_id=None,
+                show_thinking=self.session.show_thinking,
+                session_type="chat",
+            )
+            self.preloaded_fragments = None
+            self.preloaded_title = None
+            self.preloaded_query = None
+            self.preloaded_answer = None
+            self.search_session_id = None
+            self.search_query_id = None
+            self._active_citations = []
+            console.print(f"  [{SUCCESS}]✓ Started new conversation[/]")
+            console.print(f"  [{DIM}]Context reset — use /load <ID> to add transcripts[/]")
             return False
 
         elif command == "/rename":
