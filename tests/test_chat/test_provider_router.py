@@ -586,3 +586,197 @@ def test_set_primary_model_gemini_reorders():
     router.set_primary_model("gemini")
     assert [s.name for s in router._slots] == ["gemini", "ollama"]
 
+
+def test_quota_probe_exponential_backoff_and_reset(caplog):
+    import logging
+    from audiobench.chat.providers.provider_errors import OllamaQuotaError
+
+    router = _make_test_router()
+    router._settings.circuit_breaker_timeout_seconds = 60.0
+    ollama_mock = MagicMock()
+    ollama_mock.generate.side_effect = OllamaQuotaError("402 payment required")
+    gemini_mock = MagicMock()
+    gemini_mock.generate.return_value = "gemini ok"
+
+    breaker = CircuitBreaker(failure_threshold=1, recovery_timeout=60.0)
+    slot = ProviderSlot("ollama", ollama_mock, breaker)
+    router._slots = [slot, ProviderSlot("gemini", gemini_mock, CircuitBreaker())]
+
+    # Initial failure trips breaker to OPEN (recovery_timeout stays 60s)
+    outcome = router.generate([{"role": "user", "content": "hi"}])
+    assert outcome.provider == "gemini"
+    assert slot.breaker.state == "OPEN"
+    assert slot.quota_probe_failures == 0
+    assert slot.breaker.recovery_timeout == 60.0
+
+    # Simulate recovery_timeout elapsed -> HALF_OPEN probe fails with quota error -> doubles to 120s
+    slot.breaker.state = "HALF_OPEN"
+    with caplog.at_level(logging.INFO, logger="audiobench.chat.providers.router"):
+        router.generate([{"role": "user", "content": "hi"}])
+    assert slot.breaker.state == "OPEN"
+    assert slot.quota_probe_failures == 1
+    assert slot.breaker.recovery_timeout == 120.0
+    assert "CircuitBreaker ollama: quota probe failed, backing off to 120s" in caplog.text
+
+    # Second HALF_OPEN probe failure -> doubles to 240s
+    slot.breaker.state = "HALF_OPEN"
+    router.generate([{"role": "user", "content": "hi"}])
+    assert slot.quota_probe_failures == 2
+    assert slot.breaker.recovery_timeout == 240.0
+
+    # Recovery on success resets quota_probe_failures and recovery_timeout
+    slot.breaker.state = "HALF_OPEN"
+    ollama_mock.generate.side_effect = None
+    ollama_mock.generate.return_value = "ollama recovered"
+    outcome = router.generate([{"role": "user", "content": "hi"}])
+    assert outcome.provider == "ollama"
+    assert slot.quota_probe_failures == 0
+    assert slot.breaker.recovery_timeout == 60.0
+
+
+def test_set_slot_disabled_skips_slot():
+    router = _make_test_router()
+    ollama_mock = MagicMock()
+    ollama_mock.generate.return_value = "ollama ok"
+    gemini_mock = MagicMock()
+    gemini_mock.generate.return_value = "gemini ok"
+
+    router._slots = [
+        ProviderSlot("ollama", ollama_mock, CircuitBreaker()),
+        ProviderSlot("gemini", gemini_mock, CircuitBreaker()),
+    ]
+
+    assert router.set_slot_disabled("ollama", True) is True
+    assert router.set_slot_disabled("nonexistent", True) is False
+    assert router.available_providers() == ["gemini"]
+
+    outcome = router.generate([{"role": "user", "content": "hi"}])
+    assert outcome.provider == "gemini"
+    ollama_mock.generate.assert_not_called()
+
+    assert router.set_slot_disabled("ollama", False) is True
+    outcome = router.generate([{"role": "user", "content": "hi"}])
+    assert outcome.provider == "ollama"
+
+
+def test_synthesis_engine_none_error_logging(caplog):
+    import logging
+    from unittest.mock import patch
+    from audiobench.chat.providers.provider_outcome import LlmOutcome, OutcomeType
+    from audiobench.chat.synthesis_engine import generate_synthesis
+    from audiobench.memory.synthesis_retriever import RetrievalMeta, SynthesisFragment
+
+    fake_frag = SynthesisFragment(
+        expression_id=1,
+        work_id=1,
+        work_title="Test Work",
+        author="Test Author",
+        content="Test content",
+        q_sim=0.9,
+        edge_weight=0.0,
+        effective_rel=0.9,
+        mmr_score=0.9,
+        source_mode="ANN",
+    )
+    fake_meta = RetrievalMeta(
+        pool_size=1,
+        k_ann=1,
+        author_counts_pool={"Test Author": 1},
+        author_counts_selected={"Test Author": 1},
+        capped_authors=[],
+        prior_count=0,
+        unknown_count=0,
+    )
+    fake_router = MagicMock()
+    fake_router.generate.return_value = LlmOutcome(type=OutcomeType.FAILED, content="", error=None)
+
+    with (
+        patch("audiobench.chat.synthesis_engine.get_session"),
+        patch(
+            "audiobench.chat.synthesis_engine.retrieve_synthesis_context",
+            return_value=([fake_frag], fake_meta),
+        ),
+        caplog.at_level(logging.WARNING, logger="audiobench.chat.synthesis_engine"),
+    ):
+        resp = generate_synthesis("test query", llm=fake_router)
+
+    assert resp.model_used == "digest_fallback"
+    assert "no error detail (outcome.error is None)" in caplog.text
+    assert "synthesis engine: None;" not in caplog.text
+
+
+def test_provider_backslash_command_registered():
+    import audiobench.cli.repl.backslash_commands  # noqa: F401
+    from audiobench.cli.repl.dispatch import _BACKSLASH_HANDLERS
+
+    assert "provider" in _BACKSLASH_HANDLERS
+
+
+def test_footer_surfaces_provider_session_override(capsys):
+    from audiobench.chat.providers.router import DISABLED_BY_USER_SENTINEL
+    from audiobench.chat.synthesis_engine import SynthesisResponse
+    from audiobench.cli.repl.backslash_commands import render_synthesis_footer
+
+    resp = SynthesisResponse(
+        query="test",
+        synthesis_text="ok",
+        citations={},
+        fragments=[],
+        elapsed_seconds=1.2,
+        model_used="gemini",
+        fallback_from="ollama",
+        fallback_reason=DISABLED_BY_USER_SENTINEL,
+        retrieval_meta=None,
+        top_k=20,
+    )
+    render_synthesis_footer(resp)
+    captured = capsys.readouterr()
+    joined = captured.out + captured.err
+    assert "Ollama disabled by session override — using gemini" in joined
+
+
+def test_composition_override_plus_gemini_failure_honest_disclosure(capsys):
+    from audiobench.chat.providers.provider_errors import GeminiTimeoutError
+    from audiobench.chat.synthesis_engine import SynthesisResponse
+    from audiobench.cli.repl.backslash_commands import render_synthesis_footer
+
+    router = _make_test_router()
+    ollama_mock = MagicMock()
+    gemini_mock = MagicMock()
+    gemini_mock.generate.side_effect = GeminiTimeoutError("504 DEADLINE_EXCEEDED")
+    router._slots = [
+        ProviderSlot("ollama", ollama_mock, CircuitBreaker()),
+        ProviderSlot("gemini", gemini_mock, CircuitBreaker()),
+    ]
+    router.set_slot_disabled("ollama", True)
+
+    notices: list[str] = []
+    outcome = router.generate(
+        [{"role": "user", "content": "hi"}],
+        disclosure_fn=notices.append,
+    )
+    assert outcome.type == OutcomeType.DEGRADED
+    assert len(notices) == 1
+    assert "gemini unavailable" in notices[0]
+    assert "ollama disabled by override" in notices[0]
+    assert "All providers unavailable" not in notices[0]
+
+    resp = SynthesisResponse(
+        query="test",
+        synthesis_text="digest",
+        citations={},
+        fragments=[],
+        elapsed_seconds=1.5,
+        model_used="digest_fallback",
+        fallback_from=outcome.fallback_from,
+        fallback_reason=outcome.fallback_reason,
+        disabled_providers=["ollama"],
+        retrieval_meta=None,
+        top_k=20,
+    )
+    render_synthesis_footer(resp)
+    captured = capsys.readouterr()
+    joined = captured.out + captured.err
+    assert "gemini unavailable (504 DEADLINE_EXCEEDED); Ollama disabled by override" in joined
+    assert "Both LLM providers failed" not in joined
+

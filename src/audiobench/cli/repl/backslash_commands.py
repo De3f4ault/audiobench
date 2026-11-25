@@ -880,6 +880,79 @@ def cmd_config(session: ReplSession, args: str) -> None:
     session.push_frame(NavigationFrame(context="config", state={}, intent="configure app"))
     dispatch_command(session, ["config", "--interactive"])
 
+
+@register_backslash("provider")
+def cmd_provider(session: ReplSession, args: str) -> None:
+    """Inspect or override LLM provider slots for the current session.
+
+    Usage:
+        \\provider                 Show provider slot and circuit breaker status
+        \\provider <name>          Use only <name> (e.g. gemini) for this session
+        \\provider skip <name>     Disable <name> (e.g. ollama) for this session
+        \\provider enable <name>   Re-enable <name> and reset its breaker
+        \\provider reset           Re-enable all providers and reset breakers
+    """
+    from audiobench.chat.providers.router import router_for_settings
+    from audiobench.cli.display.theme import ACCENT, DIM, SUCCESS, WARNING, console
+
+    router = router_for_settings()
+    tokens = args.strip().lower().split()
+
+    if not tokens:
+        console.print(f"  [{ACCENT}]LLM Provider Slots:[/]")
+        for st in router.slot_status():
+            if st["disabled"]:
+                status_str = f"[{WARNING}]disabled (session)[/]"
+            elif st["state"] == "OPEN":
+                status_str = f"[{WARNING}]OPEN (retry {st['recovery_timeout']:.0f}s)[/]"
+            else:
+                status_str = f"[{SUCCESS}]{st['state']}[/]"
+            console.print(
+                f"    • {st['name']:<8} {status_str}  "
+                f"[{DIM}]failures={st['failures']} quota_probes={st['quota_probe_failures']}[/]"
+            )
+        console.print(
+            f"  [{DIM}]Tip: \\provider gemini to skip Ollama probes · \\provider reset to restore all[/]"
+        )
+        return
+
+    action = tokens[0]
+    if action == "reset":
+        for st in router.slot_status():
+            router.set_slot_disabled(st["name"], False)
+        console.print(f"  [{SUCCESS}]✓ All providers re-enabled and circuit breakers reset.[/]")
+        return
+
+    if action in ("skip", "disable") and len(tokens) >= 2:
+        target = tokens[1]
+        if router.set_slot_disabled(target, True):
+            console.print(f"  [{SUCCESS}]✓ Disabled {target} for this session.[/]")
+        else:
+            console.print(f"  [{WARNING}]Unknown provider slot: {target}[/]")
+        return
+
+    if action == "enable" and len(tokens) >= 2:
+        target = tokens[1]
+        if router.set_slot_disabled(target, False):
+            console.print(f"  [{SUCCESS}]✓ Enabled {target} and reset its circuit breaker.[/]")
+        else:
+            console.print(f"  [{WARNING}]Unknown provider slot: {target}[/]")
+        return
+
+    # Single argument: `\provider <name>` -> solo that provider for this session
+    target = action
+    slots = [st["name"] for st in router.slot_status()]
+    if target not in slots:
+        console.print(
+            f"  [{WARNING}]Unknown provider '{target}'. Available: {', '.join(slots) or 'none'}[/]"
+        )
+        return
+    for name in slots:
+        router.set_slot_disabled(name, name != target)
+    console.print(
+        f"  [{SUCCESS}]✓ Session pinned to {target}[/] [{DIM}](other providers skipped; \\provider reset to restore)[/]"
+    )
+
 # ── Notes & Capture ──────────────────────────────────────────
 
 def _resolve_capture_destination(session: ReplSession, repo) -> int:
@@ -2593,16 +2666,34 @@ def render_synthesis_footer(resp: "SynthesisResponse") -> None:  # type: ignore[
                 f"  [{ACCENT}]ⓘ Per-author cap fired:[/] [{DIM}]{' · '.join(cap_lines)}[/] — [{DIM}]\\synthesize --focused for depth[/]"
             )
 
-    # --- Line 3: LLM fallback signal (only when Ollama failed) ---------------
-    if resp.fallback_from == "ollama" and resp.fallback_reason:
+    # --- Line 3: LLM fallback / override signal ---------------------------------
+    from audiobench.chat.providers.router import DISABLED_BY_USER_SENTINEL
+
+    disabled = getattr(resp, "disabled_providers", None) or []
+    if resp.model_used == "digest_fallback":
+        fb_reason = str(resp.fallback_reason or "")[:80]
+        if resp.fallback_reason == DISABLED_BY_USER_SENTINEL:
+            console.print(
+                f"  [{WARNING}]ⓘ All LLM providers disabled by session override — showing grounded digest.[/]"
+            )
+        elif disabled:
+            disabled_str = ", ".join(p.capitalize() for p in disabled)
+            failed_name = resp.fallback_from or "LLM provider"
+            console.print(
+                f"  [{WARNING}]ⓘ {failed_name} unavailable ({fb_reason}); {disabled_str} disabled by override — showing grounded digest.[/]"
+            )
+        else:
+            console.print(
+                f"  [{WARNING}]ⓘ Both LLM providers failed ({fb_reason}) — showing grounded digest.[/]"
+            )
+    elif resp.fallback_from and resp.fallback_reason == DISABLED_BY_USER_SENTINEL:
+        console.print(
+            f"  [{DIM}]ⓘ {resp.fallback_from.capitalize()} disabled by session override — using {model}[/]"
+        )
+    elif resp.fallback_from == "ollama" and resp.fallback_reason:
         reason_short = str(resp.fallback_reason)[:80]
         console.print(
             f"  [{WARNING}]ⓘ Ollama unavailable ({reason_short}) — used {model} as fallback.[/]"
-        )
-    elif resp.model_used == "digest_fallback":
-        fb_reason = str(resp.fallback_reason or "")[:80]
-        console.print(
-            f"  [{WARNING}]ⓘ Both LLM providers failed ({fb_reason}) — showing grounded digest.[/]"
         )
 
 

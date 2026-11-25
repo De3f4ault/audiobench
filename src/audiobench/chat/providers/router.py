@@ -27,6 +27,8 @@ from audiobench.memory.llm_caller import CircuitBreaker
 
 logger = logging.getLogger(__name__)
 
+DISABLED_BY_USER_SENTINEL = "disabled_by_user"  # contract: render_synthesis_footer matches this exact string
+
 
 class FallbackPolicy(str, Enum):
     """Controls whether the router may fall back to a local CPU model after all cloud slots fail.
@@ -49,6 +51,11 @@ class ProviderSlot:
     name: str
     provider: OllamaLLMProvider | GeminiLLMProvider
     breaker: CircuitBreaker
+    # Consecutive quota failures on HALF_OPEN probes.  After each probe returns a
+    # quota error, the breaker's recovery_timeout is doubled (capped at 1 hour).
+    # This prevents a 60-second storm of quota probes when Ollama credits are gone.
+    quota_probe_failures: int = 0
+    disabled: bool = False
 
 
 class ProviderRouter:
@@ -185,7 +192,7 @@ class ProviderRouter:
         for slot in self._slots:
             if provider and slot.name != provider:
                 continue
-            if not slot.breaker.can_call():
+            if slot.disabled or not slot.breaker.can_call():
                 continue
             client = getattr(slot.provider, "_client", None)
             if client is not None and hasattr(client, "is_available"):
@@ -213,7 +220,69 @@ class ProviderRouter:
         return models
 
     def available_providers(self) -> list[str]:
-        return [s.name for s in self._slots if s.breaker.can_call()]
+        return [s.name for s in self._slots if not s.disabled and s.breaker.can_call()]
+
+    def set_slot_disabled(self, name: str, disabled: bool) -> bool:
+        """Enable or disable a provider slot for the current session."""
+        matched = False
+        for slot in self._slots:
+            if slot.name == name:
+                slot.disabled = disabled
+                if not disabled:
+                    slot.quota_probe_failures = 0
+                    slot.breaker.recovery_timeout = self._settings.circuit_breaker_timeout_seconds
+                    slot.breaker.reset()
+                matched = True
+        return matched
+
+    def slot_status(self) -> list[dict[str, Any]]:
+        """Return diagnostic status for each configured provider slot."""
+        return [
+            {
+                "name": slot.name,
+                "disabled": slot.disabled,
+                "state": slot.breaker.state,
+                "failures": slot.breaker.failures,
+                "recovery_timeout": slot.breaker.recovery_timeout,
+                "quota_probe_failures": slot.quota_probe_failures,
+            }
+            for slot in self._slots
+        ]
+
+    def _degraded_notice(self, prev_err: str | None, digest_mode: str) -> str:
+        disabled = [s.name for s in self._slots if s.disabled]
+        enabled = [s.name for s in self._slots if not s.disabled]
+        if not enabled and disabled:
+            return (
+                f"⚠ All providers disabled by session override ({', '.join(disabled)})"
+                f" — showing degraded response ({digest_mode})"
+            )
+        if len(enabled) == 1 and disabled:
+            return (
+                f"⚠ {enabled[0]} unavailable ({prev_err}); {', '.join(disabled)} disabled by override"
+                f" — showing degraded response ({digest_mode})"
+            )
+        return f"⚠ All providers unavailable ({prev_err}) — showing degraded response ({digest_mode})"
+
+    def _record_slot_success(self, slot: ProviderSlot) -> None:
+        slot.breaker.record_success()
+        slot.quota_probe_failures = 0
+        slot.breaker.recovery_timeout = self._settings.circuit_breaker_timeout_seconds
+
+    def _record_quota_failure(self, slot: ProviderSlot) -> None:
+        was_half_open = slot.breaker.state == "HALF_OPEN"
+        slot.breaker.record_failure()
+        if was_half_open and slot.breaker.state == "OPEN":
+            slot.quota_probe_failures += 1
+            base_timeout = self._settings.circuit_breaker_timeout_seconds
+            slot.breaker.recovery_timeout = min(
+                base_timeout * (2 ** slot.quota_probe_failures), 3600.0
+            )
+            logger.info(
+                "CircuitBreaker %s: quota probe failed, backing off to %.0fs",
+                slot.name,
+                slot.breaker.recovery_timeout,
+            )
 
     def _router_retry(
         self,
@@ -266,6 +335,11 @@ class ProviderRouter:
             slot = self._slots[idx]
             retry_this_slot = False
 
+            if slot.disabled:
+                prev_name, prev_err = slot.name, DISABLED_BY_USER_SENTINEL
+                idx += 1
+                continue
+
             if not slot.breaker.can_call():
                 prev_name, prev_err = slot.name, "circuit_open"
                 idx += 1
@@ -279,7 +353,7 @@ class ProviderRouter:
                     digest_mode=digest_mode,
                     **kw,
                 )
-                slot.breaker.record_success()
+                self._record_slot_success(slot)
                 if prev_name and disclosure_fn:
                     disclosure_fn(f"ⓘ {prev_name} unavailable ({prev_err}) — using {slot.name}")
                 return LlmOutcome(
@@ -297,7 +371,7 @@ class ProviderRouter:
                     retry_after=retry_after,
                 )
                 if ok:
-                    slot.breaker.record_success()
+                    self._record_slot_success(slot)
                     return LlmOutcome(
                         type=OutcomeType.OK,
                         content=result,  # type: ignore[arg-type]
@@ -319,14 +393,18 @@ class ProviderRouter:
                         error=result,
                     )
                 # quota or generic rate-limit exhaustion — advance to next slot
-                slot.breaker.record_failure()
-                prev_name, prev_err = slot.name, str(result) if isinstance(result, ProviderQuotaError) else "rate_limit (retries exhausted)"
+                if isinstance(result, ProviderQuotaError):
+                    self._record_quota_failure(slot)
+                    prev_name, prev_err = slot.name, str(result)
+                else:
+                    slot.breaker.record_failure()
+                    prev_name, prev_err = slot.name, "rate_limit (retries exhausted)"
 
             except ProviderQuotaError as e:
                 # Record the failure and let the loop advance to the next slot
                 # (e.g. Gemini). Local CPU discovery is deferred to post-loop so
                 # cloud alternatives are always tried first.
-                slot.breaker.record_failure()
+                self._record_quota_failure(slot)
                 prev_name, prev_err = slot.name, str(e)
 
             except (ProviderUnavailableError, ProviderTimeoutError) as e:
@@ -393,9 +471,7 @@ class ProviderRouter:
             messages, digest_mode=digest_mode, context_fragments=context_fragments, **kw
         )
         if disclosure_fn and prev_name:
-            disclosure_fn(
-                f"⚠ All providers unavailable ({prev_err}) — showing degraded response ({digest_mode})"
-            )
+            disclosure_fn(self._degraded_notice(prev_err, digest_mode))
         return LlmOutcome(
             type=OutcomeType.DEGRADED,
             content=digest_content,
@@ -444,6 +520,11 @@ class ProviderRouter:
             slot = self._slots[idx]
             retry_this_slot = False
 
+            if slot.disabled:
+                prev_name, prev_err = slot.name, DISABLED_BY_USER_SENTINEL
+                idx += 1
+                continue
+
             if not slot.breaker.can_call():
                 prev_name, prev_err = slot.name, "circuit_open"
                 idx += 1
@@ -458,7 +539,7 @@ class ProviderRouter:
                         disclosure_fn(f"ⓘ {prev_name} unavailable — using {slot.name}")
                     tokens_emitted = True
                     yield chunk
-                slot.breaker.record_success()
+                self._record_slot_success(slot)
                 return
 
             except ProviderFatalError as e:
@@ -491,7 +572,7 @@ class ProviderRouter:
                     retry_after=retry_after,
                 )
                 if ok:
-                    slot.breaker.record_success()
+                    self._record_slot_success(slot)
                     yield {"content": result, "done": True}
                     return
                 if isinstance(result, ProviderFatalError):
@@ -514,7 +595,7 @@ class ProviderRouter:
                     }
                     return
                 if isinstance(result, ProviderQuotaError):
-                    slot.breaker.record_failure()
+                    self._record_quota_failure(slot)
                     prev_name, prev_err = slot.name, str(result)
                     if tokens_emitted:
                         yield {
@@ -534,7 +615,7 @@ class ProviderRouter:
                         }
 
             except ProviderQuotaError as e:
-                slot.breaker.record_failure()
+                self._record_quota_failure(slot)
                 prev_name, prev_err = slot.name, str(e)
                 if tokens_emitted:
                     yield {
@@ -588,7 +669,7 @@ class ProviderRouter:
 
         digest_content = self._digest.generate(messages, digest_mode=digest_mode, **kw)
         if disclosure_fn:
-            disclosure_fn(f"⚠ All providers unavailable — showing degraded response ({digest_mode})")
+            disclosure_fn(self._degraded_notice(prev_err, digest_mode))
         yield {
             "content": digest_content,
             "done": True,

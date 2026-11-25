@@ -47,6 +47,7 @@ class SynthesisResponse:
     # Footer fields — populated by generate_synthesis when LLM fallback fires or cap fires.
     fallback_from: str | None = None       # "ollama" if primary failed and secondary succeeded
     fallback_reason: str | None = None     # primary error string on fallback success
+    disabled_providers: list[str] = field(default_factory=list)  # session-disabled slots
     retrieval_meta: RetrievalMeta | None = None
     top_k: int = 20                        # requested top_k for query context in footer
 
@@ -314,12 +315,20 @@ def generate_synthesis(
         fallback_from = outcome.fallback_from or "all_providers"
         fallback_reason = outcome.fallback_reason
     else:
-        logger.warning("LLM call failed in synthesis engine: %s; falling back to digest.", outcome.error)
+        _err_detail = repr(outcome.error) if outcome.error is not None else "no error detail (outcome.error is None)"
+        logger.warning("LLM call failed in synthesis engine: %s; falling back to digest.", _err_detail)
         model_used = "digest_fallback"
         fallback_from = "all_providers"
         fallback_reason = str(outcome.error) if outcome.error else "all providers failed"
         from audiobench.chat.providers.llm_providers import _render_extractive_digest
         answer = _render_extractive_digest(fragments, query=query)
+
+    disabled_providers: list[str] = []
+    if hasattr(router, "slot_status"):
+        try:
+            disabled_providers = [s["name"] for s in router.slot_status() if s.get("disabled")]
+        except Exception:
+            disabled_providers = []
 
     elapsed = round(time.perf_counter() - t0, 3)
     return SynthesisResponse(
@@ -331,6 +340,7 @@ def generate_synthesis(
         model_used=model_used,
         fallback_from=fallback_from,
         fallback_reason=fallback_reason,
+        disabled_providers=disabled_providers,
         retrieval_meta=retrieval_meta,
         top_k=top_k,
     )
