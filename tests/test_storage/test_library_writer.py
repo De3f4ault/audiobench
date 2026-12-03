@@ -1,0 +1,533 @@
+"""Wave 1 regression tests for atomic LibraryFileWriter and Path B (_import_to_library).
+
+Covers defects:
+- D4: Partial/corrupted target files skipped by `exists()` are atomically replaced.
+- D5: Write/copy exceptions propagate rather than being swallowed to return `None`.
+- D6: Missing/non-file sources raise instead of returning a bogus path string.
+- D7/clean staging: Temp files created via `mkstemp` in destination dir and cleaned on error.
+- D8: `fsync(tmp_fd)` -> `os.replace` -> `fsync(dir_fd)` durability ordering.
+- D9: Post-copy size and hash verification catches truncation and hash mismatches.
+- D12 (primitive): `stream_copy` fallback occurs ONLY on EOPNOTSUPP/EXDEV/EINVAL; fatal errors raise.
+- D14: Stalled copies abort on timeout and clean up staging files.
+"""
+
+from __future__ import annotations
+
+import errno
+import fcntl
+import hashlib
+import os
+import shutil
+import stat
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from audiobench.core.error_types import StorageError
+from audiobench.core.settings import get_settings, invalidate_settings_cache
+from audiobench.storage.repository import TranscriptionRepository
+
+
+def _load_library_writer():
+    from audiobench.storage import library_writer
+
+    return library_writer
+
+
+@pytest.fixture
+def isolated_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TranscriptionRepository:
+    """Provide a TranscriptionRepository with AUDIOBENCH_DATA_DIR isolated to tmp_path."""
+    data_dir = tmp_path / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("AUDIOBENCH_DATA_DIR", str(data_dir))
+    invalidate_settings_cache()
+    try:
+        yield TranscriptionRepository()
+    finally:
+        invalidate_settings_cache()
+
+
+class TestLibraryFileWriter:
+    """Unit tests for the shared atomic LibraryFileWriter primitive."""
+
+    def test_write_atomic_creates_destination_and_computes_sha256(self, tmp_path: Path):
+        lw = _load_library_writer()
+        payload = b"audiobench-wave1-payload-" * 70_000  # ~1.75 MiB (>1 MiB chunk)
+        src = tmp_path / "source.mp3"
+        src.write_bytes(payload)
+        dest_dir = tmp_path / "library"
+
+        writer = lw.LibraryFileWriter()
+        result = writer.write_atomic(src, dest_dir, "imported.mp3")
+
+        assert isinstance(result, lw.CopyResult)
+        assert result.destination == dest_dir / "imported.mp3"
+        assert result.bytes_written == len(payload)
+        assert result.sha256 == hashlib.sha256(payload).hexdigest()
+        assert result.method in {"reflink", "stream_copy"}
+        assert result.destination.read_bytes() == payload
+        assert [p.name for p in dest_dir.iterdir()] == ["imported.mp3"]
+
+    def test_write_atomic_empty_file_succeeds(self, tmp_path: Path):
+        lw = _load_library_writer()
+        src = tmp_path / "empty.wav"
+        src.write_bytes(b"")
+        dest_dir = tmp_path / "library"
+
+        result = lw.LibraryFileWriter().write_atomic(src, dest_dir, "empty.wav")
+
+        assert result.bytes_written == 0
+        assert result.sha256 == hashlib.sha256(b"").hexdigest()
+        assert result.destination.read_bytes() == b""
+
+    def test_write_atomic_callable_dest_name_receives_sha256_before_replace(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        lw = _load_library_writer()
+        payload = b"content-addressed-audio-bytes" * 1000
+        src = tmp_path / "book.m4b"
+        src.write_bytes(payload)
+        dest_dir = tmp_path / "library"
+        expected_sha = hashlib.sha256(payload).hexdigest()
+
+        events: list[tuple[str, str]] = []
+        real_replace = os.replace
+
+        def spy_replace(src_arg, dst_arg):
+            events.append(("replace", str(dst_arg)))
+            return real_replace(src_arg, dst_arg)
+
+        monkeypatch.setattr(os, "replace", spy_replace)
+
+        def resolve_name(digest: str) -> str:
+            events.append(("resolve_name", digest))
+            return f"{digest[:8]}_{src.name}"
+
+        result = lw.LibraryFileWriter().write_atomic(src, dest_dir, resolve_name)
+
+        assert events == [
+            ("resolve_name", expected_sha),
+            ("replace", str(dest_dir / f"{expected_sha[:8]}_book.m4b")),
+        ]
+        assert result.destination == dest_dir / f"{expected_sha[:8]}_book.m4b"
+        assert result.destination.read_bytes() == payload
+
+    def test_write_atomic_stages_via_mkstemp_in_dest_dir_and_cleans_up_on_error(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        lw = _load_library_writer()
+        src = tmp_path / "clip.mp3"
+        src.write_bytes(b"some audio bytes")
+        dest_dir = tmp_path / "library"
+        staged_paths: list[Path] = []
+
+        def failing_replace(src_arg, dst_arg):
+            staged_paths.append(Path(src_arg))
+            raise OSError(errno.EIO, "simulated replace failure")
+
+        monkeypatch.setattr(os, "replace", failing_replace)
+
+        with pytest.raises(lw.LibraryWriteError) as exc_info:
+            lw.LibraryFileWriter().write_atomic(src, dest_dir, "clip.mp3")
+
+        assert isinstance(exc_info.value, StorageError)
+        assert len(staged_paths) == 1
+        assert staged_paths[0].parent == dest_dir
+        assert staged_paths[0].name.startswith(".import_")
+        assert staged_paths[0].name.endswith(".tmp")
+        assert list(dest_dir.iterdir()) == []
+
+    def test_write_atomic_fsync_replace_fsync_dir_ordering(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        lw = _load_library_writer()
+        src = tmp_path / "durable.wav"
+        src.write_bytes(b"durability-check-bytes" * 512)
+        dest_dir = tmp_path / "library"
+
+        events: list[str] = []
+        real_fsync = os.fsync
+        real_fstat = os.fstat
+        real_replace = os.replace
+
+        def fake_ioctl(*_args, **_kwargs):
+            raise OSError(errno.EOPNOTSUPP, "forced stream copy for ordering check")
+
+        def spy_fsync(fd: int):
+            is_dir = stat.S_ISDIR(real_fstat(fd).st_mode)
+            events.append("fsync_dir" if is_dir else "fsync_file")
+            return real_fsync(fd)
+
+        def spy_replace(src_arg, dst_arg):
+            events.append("replace")
+            return real_replace(src_arg, dst_arg)
+
+        monkeypatch.setattr(fcntl, "ioctl", fake_ioctl)
+        monkeypatch.setattr(os, "fsync", spy_fsync)
+        monkeypatch.setattr(os, "replace", spy_replace)
+
+        lw.LibraryFileWriter().write_atomic(src, dest_dir, "durable.wav")
+
+        assert events == ["fsync_file", "replace", "fsync_dir"]
+
+    @pytest.mark.parametrize("err_code", [errno.EOPNOTSUPP, errno.EXDEV, errno.EINVAL])
+    def test_write_atomic_fallback_only_on_unsupported_reflink_errnos(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, err_code: int
+    ):
+        lw = _load_library_writer()
+        payload = b"fallback-payload-" * 2048
+        src = tmp_path / "sample.flac"
+        src.write_bytes(payload)
+        dest_dir = tmp_path / "library"
+
+        def fake_ioctl(*_args, **_kwargs):
+            raise OSError(err_code, f"reflink unsupported errno={err_code}")
+
+        monkeypatch.setattr(fcntl, "ioctl", fake_ioctl)
+
+        result = lw.LibraryFileWriter().write_atomic(src, dest_dir, "sample.flac")
+
+        assert result.method == "stream_copy"
+        assert result.reflink_succeeded is False
+        assert result.bytes_written == len(payload)
+        assert result.destination.read_bytes() == payload
+
+    @pytest.mark.parametrize("err_code", [errno.EACCES, errno.ENOSPC, errno.EIO])
+    def test_write_atomic_propagates_fatal_reflink_errors_without_fallback(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, err_code: int
+    ):
+        lw = _load_library_writer()
+        src = tmp_path / "fatal.mp3"
+        src.write_bytes(b"fatal-error-payload")
+        dest_dir = tmp_path / "library"
+
+        def fake_ioctl(*_args, **_kwargs):
+            raise OSError(err_code, f"fatal ioctl errno={err_code}")
+
+        monkeypatch.setattr(fcntl, "ioctl", fake_ioctl)
+
+        with pytest.raises(lw.LibraryWriteError):
+            lw.LibraryFileWriter().write_atomic(src, dest_dir, "fatal.mp3")
+
+        assert not (dest_dir / "fatal.mp3").exists()
+        assert list(dest_dir.iterdir()) == []
+
+    def test_write_atomic_verification_failure_on_silent_empty_reflink(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        lw = _load_library_writer()
+        src = tmp_path / "verified.m4b"
+        src.write_bytes(b"non-empty-content" * 100)
+        dest_dir = tmp_path / "library"
+
+        def silent_broken_ioctl(*_args, **_kwargs):
+            # Returns 0 without cloning any bytes into tmp_fd -> size check must catch it.
+            return 0
+
+        monkeypatch.setattr(fcntl, "ioctl", silent_broken_ioctl)
+
+        with pytest.raises(lw.LibraryWriteVerificationError):
+            lw.LibraryFileWriter().write_atomic(src, dest_dir, "verified.m4b")
+
+        assert list(dest_dir.iterdir()) == []
+
+    def test_write_atomic_verification_failure_on_truncated_stream_read(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        lw = _load_library_writer()
+        src = tmp_path / "truncated_src.mp3"
+        src.write_bytes(b"A" * 4096)
+        src_ino = src.stat().st_ino
+        dest_dir = tmp_path / "library"
+
+        monkeypatch.setattr(
+            fcntl,
+            "ioctl",
+            lambda *_a, **_kw: (_ for _ in ()).throw(OSError(errno.EOPNOTSUPP, "no reflink")),
+        )
+
+        real_read = os.read
+        real_fstat = os.fstat
+        reads_seen = 0
+
+        def truncated_read(fd: int, length: int) -> bytes:
+            nonlocal reads_seen
+            if real_fstat(fd).st_ino == src_ino:
+                reads_seen += 1
+                if reads_seen == 1:
+                    return real_read(fd, 512)
+                return b""
+            return real_read(fd, length)
+
+        monkeypatch.setattr(os, "read", truncated_read)
+
+        with pytest.raises(lw.LibraryWriteVerificationError):
+            lw.LibraryFileWriter().write_atomic(src, dest_dir, "truncated_src.mp3", chunk_size=1024)
+
+        assert list(dest_dir.iterdir()) == []
+
+    def test_write_atomic_verification_failure_on_expected_sha256_mismatch(self, tmp_path: Path):
+        lw = _load_library_writer()
+        src = tmp_path / "hashcheck.mp3"
+        src.write_bytes(b"actual-audio-bytes")
+        dest_dir = tmp_path / "library"
+
+        with pytest.raises(lw.LibraryWriteVerificationError):
+            lw.LibraryFileWriter().write_atomic(
+                src,
+                dest_dir,
+                "hashcheck.mp3",
+                expected_sha256="0" * 64,
+            )
+
+        assert list(dest_dir.iterdir()) == []
+
+    def test_write_atomic_timeout_aborts_stalled_copy_and_cleans_temp(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        lw = _load_library_writer()
+        src = tmp_path / "stalled.mp3"
+        src.write_bytes(b"X" * 4096)
+        dest_dir = tmp_path / "library"
+
+        monkeypatch.setattr(
+            fcntl,
+            "ioctl",
+            lambda *_a, **_kw: (_ for _ in ()).throw(OSError(errno.EOPNOTSUPP, "no reflink")),
+        )
+
+        clock_ticks = iter([0.0, 0.01, 0.03, 0.06, 0.10, 0.20])
+        monkeypatch.setattr(lw.time, "monotonic", lambda: next(clock_ticks, 999.0))
+
+        with pytest.raises(lw.LibraryWriteTimeoutError):
+            lw.LibraryFileWriter().write_atomic(
+                src,
+                dest_dir,
+                "stalled.mp3",
+                timeout_seconds=0.05,
+                chunk_size=512,
+            )
+
+        assert list(dest_dir.iterdir()) == []
+
+    def test_write_atomic_missing_or_directory_source_raises(self, tmp_path: Path):
+        lw = _load_library_writer()
+        dest_dir = tmp_path / "library"
+        subdir = tmp_path / "a_directory"
+        subdir.mkdir()
+
+        writer = lw.LibraryFileWriter()
+        with pytest.raises(lw.LibraryWriteError):
+            writer.write_atomic(tmp_path / "nonexistent.mp3", dest_dir, "x.mp3")
+        with pytest.raises(lw.LibraryWriteError):
+            writer.write_atomic(subdir, dest_dir, "subdir.mp3")
+
+
+class TestRepositoryImportToLibrary:
+    """Path B integration tests for TranscriptionRepository._import_to_library."""
+
+    def test_import_replaces_preexisting_truncated_target_atomically(
+        self, tmp_path: Path, isolated_repo: TranscriptionRepository
+    ):
+        payload = b"complete-valid-audio-content-" * 500
+        src = tmp_path / "lecture.mp3"
+        src.write_bytes(payload)
+
+        library_dir = get_settings().data_dir / "library"
+        library_dir.mkdir(parents=True, exist_ok=True)
+        prefix = hashlib.md5(str(src.absolute()).encode()).hexdigest()[:8]
+        target_path = library_dir / f"{prefix}_{src.name}"
+        target_path.write_bytes(b"TRUNC")  # Prior failed/partial import (D4)
+
+        imported = isolated_repo._import_to_library(str(src))
+
+        assert Path(imported) == target_path
+        assert target_path.read_bytes() == payload
+        assert [p.name for p in library_dir.iterdir()] == [target_path.name]
+
+    def test_import_propagates_write_failure_instead_of_returning_none(
+        self, tmp_path: Path, isolated_repo: TranscriptionRepository, monkeypatch: pytest.MonkeyPatch
+    ):
+        src = tmp_path / "fail_copy.mp3"
+        src.write_bytes(b"audio-data")
+        library_dir = get_settings().data_dir / "library"
+
+        real_replace = os.replace
+
+        def deny_library_replace(src_arg, dst_arg):
+            if library_dir in Path(dst_arg).parents:
+                raise OSError(errno.EACCES, "simulated permission denied on replace")
+            return real_replace(src_arg, dst_arg)
+
+        monkeypatch.setattr(os, "replace", deny_library_replace)
+        monkeypatch.setattr(
+            subprocess,
+            "run",
+            lambda *_a, **_kw: (_ for _ in ()).throw(OSError(errno.EACCES, "denied")),
+        )
+        monkeypatch.setattr(
+            shutil,
+            "copy2",
+            lambda *_a, **_kw: (_ for _ in ()).throw(OSError(errno.EACCES, "denied")),
+        )
+
+        with pytest.raises(StorageError):
+            isolated_repo._import_to_library(str(src))
+
+    def test_import_missing_source_raises_instead_of_returning_path(
+        self, tmp_path: Path, isolated_repo: TranscriptionRepository
+    ):
+        missing = tmp_path / "does_not_exist.mp3"
+
+        with pytest.raises(StorageError):
+            isolated_repo._import_to_library(str(missing))
+
+    def test_import_missing_file_inside_library_dir_raises(
+        self, isolated_repo: TranscriptionRepository
+    ):
+        library_dir = get_settings().data_dir / "library"
+        library_dir.mkdir(parents=True, exist_ok=True)
+        missing_in_lib = library_dir / "deadbeef_missing.mp3"
+
+        with pytest.raises(StorageError):
+            isolated_repo._import_to_library(str(missing_in_lib))
+
+    def test_import_already_in_library_returns_existing_path_without_recopy(
+        self, isolated_repo: TranscriptionRepository
+    ):
+        library_dir = get_settings().data_dir / "library"
+        library_dir.mkdir(parents=True, exist_ok=True)
+        in_lib = library_dir / "deadbeef_existing.mp3"
+        in_lib.write_bytes(b"already-in-library")
+
+        result = isolated_repo._import_to_library(str(in_lib))
+
+        assert Path(result).resolve() == in_lib.resolve()
+        assert in_lib.read_bytes() == b"already-in-library"
+        assert [p.name for p in library_dir.iterdir()] == ["deadbeef_existing.mp3"]
+
+    def test_import_uses_fsync_replace_fsync_dir_ordering(
+        self, tmp_path: Path, isolated_repo: TranscriptionRepository, monkeypatch: pytest.MonkeyPatch
+    ):
+        src = tmp_path / "ordered.mp3"
+        src.write_bytes(b"ordering-payload" * 100)
+
+        events: list[str] = []
+        real_fsync = os.fsync
+        real_fstat = os.fstat
+        real_replace = os.replace
+
+        def spy_fsync(fd: int):
+            is_dir = stat.S_ISDIR(real_fstat(fd).st_mode)
+            events.append("fsync_dir" if is_dir else "fsync_file")
+            return real_fsync(fd)
+
+        def spy_replace(src_arg, dst_arg):
+            events.append("replace")
+            return real_replace(src_arg, dst_arg)
+
+        monkeypatch.setattr(os, "fsync", spy_fsync)
+        monkeypatch.setattr(os, "replace", spy_replace)
+
+        isolated_repo._import_to_library(str(src))
+
+        assert events == ["fsync_file", "replace", "fsync_dir"]
+
+    def test_import_aborts_on_verification_failure_and_preserves_existing_target(
+        self, tmp_path: Path, isolated_repo: TranscriptionRepository, monkeypatch: pytest.MonkeyPatch
+    ):
+        src = tmp_path / "verify_fail.mp3"
+        src.write_bytes(b"Z" * 4096)
+        src_ino = src.stat().st_ino
+
+        library_dir = get_settings().data_dir / "library"
+        library_dir.mkdir(parents=True, exist_ok=True)
+        prefix = hashlib.md5(str(src.absolute()).encode()).hexdigest()[:8]
+        target_path = library_dir / f"{prefix}_{src.name}"
+        target_path.write_bytes(b"GOOD_EXISTING_BYTES")
+
+        monkeypatch.setattr(
+            fcntl,
+            "ioctl",
+            lambda *_a, **_kw: (_ for _ in ()).throw(OSError(errno.EOPNOTSUPP, "no reflink")),
+        )
+        real_read = os.read
+        real_fstat = os.fstat
+        reads = 0
+
+        def truncated_read(fd: int, length: int) -> bytes:
+            nonlocal reads
+            if real_fstat(fd).st_ino == src_ino:
+                reads += 1
+                if reads == 1:
+                    return real_read(fd, 512)
+                return b""
+            return real_read(fd, length)
+
+        monkeypatch.setattr(os, "read", truncated_read)
+
+        with pytest.raises(StorageError):
+            isolated_repo._import_to_library(str(src))
+
+        assert target_path.read_bytes() == b"GOOD_EXISTING_BYTES"
+        assert [p.name for p in library_dir.iterdir()] == [target_path.name]
+
+    def test_import_aborts_on_copy_timeout(
+        self, tmp_path: Path, isolated_repo: TranscriptionRepository, monkeypatch: pytest.MonkeyPatch
+    ):
+        lw = _load_library_writer()
+        src = tmp_path / "slow.mp3"
+        src.write_bytes(b"S" * 4096)
+        library_dir = get_settings().data_dir / "library"
+
+        monkeypatch.setattr(
+            fcntl,
+            "ioctl",
+            lambda *_a, **_kw: (_ for _ in ()).throw(OSError(errno.EOPNOTSUPP, "no reflink")),
+        )
+        monkeypatch.setattr(lw.LibraryFileWriter, "DEFAULT_TIMEOUT_SECONDS", 0.05)
+        monkeypatch.setattr(lw.LibraryFileWriter, "DEFAULT_CHUNK_SIZE", 512)
+        clock_ticks = iter([0.0, 0.01, 0.03, 0.06, 0.10, 0.20])
+        monkeypatch.setattr(lw.time, "monotonic", lambda: next(clock_ticks, 999.0))
+
+        with pytest.raises(lw.LibraryWriteTimeoutError):
+            isolated_repo._import_to_library(str(src))
+
+        assert not library_dir.exists() or list(library_dir.iterdir()) == []
+
+    def test_import_move_preserves_source_if_sidecar_fails(
+        self, tmp_path: Path, isolated_repo: TranscriptionRepository, monkeypatch: pytest.MonkeyPatch
+    ):
+        src = tmp_path / "talk.mp3"
+        src.write_bytes(b"audio-payload")
+        sidecar = tmp_path / "talk.srt"
+        sidecar.write_text("1\n00:00:00,000 --> 00:00:01,000\nhi\n", encoding="utf-8")
+
+        real_move = shutil.move
+
+        def fail_sidecar_move(src_arg, dst_arg, *args, **kwargs):
+            if str(src_arg).endswith(".srt"):
+                raise OSError(errno.EIO, "simulated sidecar failure")
+            return real_move(src_arg, dst_arg, *args, **kwargs)
+
+        real_copy2 = shutil.copy2
+
+        def fail_sidecar_copy2(src_arg, dst_arg, *args, **kwargs):
+            if str(src_arg).endswith(".srt"):
+                raise OSError(errno.EIO, "simulated sidecar copy2 failure")
+            return real_copy2(src_arg, dst_arg, *args, **kwargs)
+
+        monkeypatch.setattr(shutil, "move", fail_sidecar_move)
+        monkeypatch.setattr(shutil, "copy2", fail_sidecar_copy2)
+
+        with pytest.raises(OSError):
+            isolated_repo._import_to_library(str(src), move=True)
+
+        assert src.exists()
+        assert src.read_bytes() == b"audio-payload"
+        assert sidecar.exists()
+
+    def test_repository_no_longer_exposes_unsafe_copy_with_reflink(self):
+        assert not hasattr(TranscriptionRepository, "_copy_with_reflink")
+

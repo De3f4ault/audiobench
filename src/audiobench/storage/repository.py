@@ -36,66 +36,45 @@ logger = get_logger("storage.repository")
 class TranscriptionRepository:
     """CRUD operations for transcription persistence."""
 
-    @staticmethod
-    def _copy_with_reflink(src: Path, dst: Path) -> None:
-        """Copy a file, attempting a CoW reflink first to avoid duplicating disk storage."""
-        import subprocess
-        try:
-            res = subprocess.run(
-                ["cp", "--reflink=auto", "--preserve=mode,timestamps", str(src), str(dst)],
-                capture_output=True,
-                check=False,
-            )
-            if res.returncode == 0:
-                return
-        except Exception:
-            pass
-        import shutil
-        shutil.copy2(str(src), str(dst))
-
     def _import_to_library(self, original_path: str, move: bool = False) -> str:
-        """Import an audio file into the managed data/library directory.
+        """Import an audio file atomically into the managed data/library directory.
 
-        If ``move=True`` the original file is moved. By default (``move=False``),
-        the file is copied, leaving the original intact. If a move succeeds
-        but a later step raises, the file is moved back before re-raising so
-        the caller never loses the original.
-
-        Also moves any .cue / .srt / .vtt sidecars alongside the audio file.
+        Uses :class:`LibraryFileWriter` for atomic staging, post-copy size and
+        SHA-256 verification, and ``fsync``/``os.replace``/``fsync(dir_fd)``
+        durability. When ``move=True``, the original file is unlinked only after
+        the library copy and all sidecars succeed; on any error, moved sidecars
+        are rolled back and the exception is re-raised.
         """
         import hashlib
         import shutil
         from pathlib import Path
 
         from audiobench.core.settings import get_settings
+        from audiobench.storage.library_writer import LibraryFileWriter, LibraryWriteError
 
         settings = get_settings()
         library_dir = settings.data_dir / "library"
         library_dir.mkdir(parents=True, exist_ok=True)
 
         orig = Path(original_path).absolute()
-        if library_dir in orig.parents or not orig.exists():
+        if not orig.exists() or not orig.is_file():
+            raise LibraryWriteError(
+                f"Cannot import missing or non-regular audio file: {original_path}"
+            )
+        if orig.resolve().is_relative_to(library_dir.resolve()):
             return str(orig)
 
         file_id_hash = hashlib.md5(str(orig).encode()).hexdigest()[:8]
         target_name = f"{file_id_hash}_{orig.name}"
         target_path = library_dir / target_name
 
-        moved_pairs: list[tuple] = []  # (dest, src) for rollback
+        moved_pairs: list[tuple[Path, Path]] = []  # (dest, src) for rollback
+        writer = LibraryFileWriter()
 
         try:
-            if not target_path.exists():
-                if move:
-                    try:
-                        shutil.move(str(orig), str(target_path))
-                        moved_pairs.append((target_path, orig))
-                    except OSError as e:
-                        logger.warning("Failed to move %s, falling back to copy: %s", orig, e)
-                        self._copy_with_reflink(orig, target_path)
-                else:
-                    self._copy_with_reflink(orig, target_path)
+            writer.write_atomic(orig, library_dir, target_name)
 
-            # Move sidecars alongside the audio file
+            # Move/copy sidecars alongside the audio file
             for ext in (".cue", ".srt", ".vtt", ".json"):
                 sidecar = orig.with_suffix(ext)
                 if sidecar.exists():
@@ -110,16 +89,24 @@ class TranscriptionRepository:
                         else:
                             shutil.copy2(str(sidecar), str(sidecar_target))
 
+            if move:
+                try:
+                    orig.unlink()
+                except OSError as e:
+                    logger.warning("Failed to remove source %s after move-import: %s", orig, e)
+
             return str(target_path)
 
         except Exception:
-            # Roll back: move each already-moved file back to its origin
+            # Roll back: move each already-moved sidecar back to its origin
             for dest, src in reversed(moved_pairs):
                 try:
                     if Path(dest).exists():
                         shutil.move(str(dest), str(src))
                 except Exception as rb_err:
                     logger.error("Rollback failed for %s → %s: %s", dest, src, rb_err)
+            raise
+
     def _resolve_segment_chapters(
         self,
         segments: list[Any],
