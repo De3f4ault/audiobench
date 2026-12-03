@@ -33,7 +33,7 @@ def _create_sample_records(tid: int, afid: int | None = None) -> None:
                 id=af_id,
                 file_name=f"test_{af_id}.mp3",
                 file_path=f"/tmp/test_{af_id}.mp3",
-                file_hash=f"hash_{af_id}",
+                file_hash=f"{af_id:064x}",
                 duration_seconds=300.0,
             )
             session.add(af)

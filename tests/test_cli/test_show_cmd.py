@@ -21,7 +21,7 @@ def sample_transcript(test_db):
         af = AudioFileRecord(
             file_name="lecture.mp3",
             file_path="/tmp/lecture.mp3",
-            file_hash="hash_lec",
+            file_hash="a" * 64,
             duration_seconds=125.0,
         )
         session.add(af)

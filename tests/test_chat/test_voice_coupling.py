@@ -1,5 +1,6 @@
 """Unit tests for voice mode and audio/segment coupling in Audiobench Chat."""
 
+import hashlib
 import pytest
 from audiobench.storage.models import (
     AudioFileRecord,
@@ -97,7 +98,7 @@ def test_chat_repository_voice_methods(test_db):
         audio = AudioFileRecord(
             file_path="/tmp/session_1.wav",
             file_name="session_1.wav",
-            file_hash="hash_session_1",
+            file_hash=hashlib.sha256(b"hash_session_1").hexdigest(),
             file_size_bytes=1024,
             duration_seconds=5.2,
         )

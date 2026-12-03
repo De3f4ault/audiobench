@@ -40,7 +40,7 @@ def cli_upgrade_env(test_db, tmp_path):
         af1 = AudioFileRecord(
             file_name="The Alchemist.mp3",
             file_path="/audio/The Alchemist.mp3",
-            file_hash="hash_alchemist_clean_123",
+            file_hash="1" * 64,
             duration_seconds=total_dur,
         )
         session.add(af1)
@@ -81,7 +81,7 @@ def cli_upgrade_env(test_db, tmp_path):
             "schema_version": "1",
             "audio": {
                 "file_name": "The Alchemist.mp3",
-                "file_hash": "hash_alchemist_clean_123",
+                "file_hash": "1" * 64,
                 "duration_seconds": total_dur,
             },
             "engine": "whisper",

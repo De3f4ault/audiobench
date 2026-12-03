@@ -60,7 +60,7 @@ def test_tag_modified_heuristic_duration_and_size_tolerances(monkeypatch, tmp_pa
 
     raw_audio = {
         "file_name": "Chapter 6.mp3",
-        "file_hash": "original_sha256_hash",
+        "file_hash": "1" * 64,
         "duration_seconds": 3100.604,
         "file_size_bytes": 50_000_000,
     }
@@ -90,7 +90,7 @@ def test_tag_modified_heuristic_duration_and_size_tolerances(monkeypatch, tmp_pa
     )
     short_raw = {
         "file_name": "Chapter 6.mp3",
-        "file_hash": "original_sha256_hash",
+        "file_hash": "1" * 64,
         "duration_seconds": 10.0,
         "file_size_bytes": 50_000_000,
     }
@@ -105,7 +105,7 @@ def test_tag_modified_heuristic_duration_and_size_tolerances(monkeypatch, tmp_pa
     )
     size_skewed_raw = {
         "file_name": "Chapter 6.mp3",
-        "file_hash": "original_sha256_hash",
+        "file_hash": "1" * 64,
         "duration_seconds": 3100.604,
         "file_size_bytes": 45_000_000,  # 5MB delta > 2MB and > 1% (500KB)
     }
@@ -120,7 +120,7 @@ def test_build_audio_metadata_allow_hash_mismatch(monkeypatch, tmp_path):
 
     raw_audio = {
         "file_name": "Chapter 6.mp3",
-        "file_hash": "differenthask1234567890",
+        "file_hash": "2" * 64,
         "duration_seconds": 120.0,
         "file_size_bytes": len(b"hello world audio"),
     }
@@ -180,7 +180,7 @@ def test_repository_save_transcription_audit_trail(tmp_path, monkeypatch):
     audit_prov = {
         "hash_verification": "bypassed_tag_modified",
         "verified_by": "operator_interactive",
-        "original_json_hash": "original_json_hash_value_12345",
+        "original_json_hash": "3" * 64,
         "actual_audio_hash": local_hash,
         "duration_delta_sec": 0.044,
         "size_delta_bytes": 0,
@@ -206,7 +206,7 @@ def test_repository_save_transcription_audit_trail(tmp_path, monkeypatch):
         tags = json.loads(audio_rec.tags)
         assert tags["hash_verification"] == "bypassed_tag_modified"
         assert tags["verified_by"] == "operator_interactive"
-        assert tags["original_json_hash"] == "original_json_hash_value_12345"
+        assert tags["original_json_hash"] == "3" * 64
         assert tags["actual_audio_hash"] == local_hash
         assert tags["duration_delta_sec"] == 0.044
         assert tags["size_delta_bytes"] == 0
@@ -219,6 +219,6 @@ def test_repository_save_transcription_audit_trail(tmp_path, monkeypatch):
     assert last_entry["transcription_id"] == tx_id
     assert last_entry["hash_verification"] == "bypassed_tag_modified"
     assert last_entry["verified_by"] == "operator_interactive"
-    assert last_entry["original_json_hash"] == "original_json_hash_value_12345"
+    assert last_entry["original_json_hash"] == "3" * 64
     assert last_entry["actual_audio_hash"] == local_hash
     assert last_entry["duration_delta_sec"] == 0.044

@@ -53,7 +53,7 @@ def protected_transcription(test_db):
         af = AudioFileRecord(
             file_name="meeting_with_owner.mp3",
             file_path="/tmp/audio/meeting_with_owner.mp3",
-            file_hash="hash_protected_tx_123",
+            file_hash="c" * 64,
             duration_seconds=60.0,
         )
         session.add(af)

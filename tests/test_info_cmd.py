@@ -39,7 +39,7 @@ def test_render_file_dossier_by_id(mock_get_session):
     mock_audio.sample_rate = 44100
     mock_audio.channels = 2
     mock_audio.file_size_bytes = 4096000
-    mock_audio.file_hash = "abcdef0123456789abcdef"
+    mock_audio.file_hash = "abcdef0123456789" * 4
 
     mock_session = MagicMock()
     def mock_query(model):

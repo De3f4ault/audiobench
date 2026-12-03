@@ -3,6 +3,9 @@
 import sqlite3
 from pathlib import Path
 
+import pytest
+
+from audiobench.exceptions import MigrationError
 from audiobench.storage import migrate
 
 
@@ -76,6 +79,123 @@ def test_real_migrations(tmp_path: Path):
         cursor = conn.execute("PRAGMA table_info(expressions)")
         assert len(cursor.fetchall()) > 0
 
-        # We shouldn't fail if we run it again (idempotent)
+        # Migration 055 must succeed and ensure text_fingerprint index exists on clean DB
+        versions = [r[0] for r in conn.execute("SELECT version FROM schema_version ORDER BY version").fetchall()]
+        assert 54 in versions
+        assert 55 in versions
+
+        expr_indexes = {
+            r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='expressions'").fetchall()
+        }
+        assert "ix_expressions_text_fingerprint" in expr_indexes
+
+    # We shouldn't fail if we run it again (idempotent)
     migrate.run_migrations(db_path, allow_path_mismatch=True)
 
+
+def test_upgrade_from_v54_with_existing_text_fingerprint(tmp_path: Path):
+    """Simulate prod DB at v54 where text_fingerprint column was already applied out-of-band."""
+    from sqlalchemy import create_engine
+    from audiobench.storage.models import Base
+
+    for precreate_index in (False, True):
+        db_path = tmp_path / f"v54_upgrade_{precreate_index}.db"
+        engine = create_engine(f"sqlite:///{db_path}")
+        Base.metadata.create_all(bind=engine)
+        engine.dispose()
+
+        # Simulate DB already migrated through v54, with text_fingerprint column already present
+        with sqlite3.connect(db_path) as conn:
+            conn.execute(
+                "CREATE TABLE IF NOT EXISTS schema_version (version INTEGER PRIMARY KEY, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+            )
+            for v in range(1, 55):
+                if v in (9, 10):
+                    continue
+                conn.execute("INSERT OR IGNORE INTO schema_version (version) VALUES (?)", (v,))
+            if precreate_index:
+                conn.execute(
+                    "CREATE INDEX IF NOT EXISTS ix_expressions_text_fingerprint ON expressions (text_fingerprint) WHERE text_fingerprint IS NOT NULL"
+                )
+            conn.commit()
+
+        # Upgrading from v54 must not fail on duplicate column AND must ensure the index exists
+        migrate.run_migrations(db_path, allow_path_mismatch=True)
+
+        with sqlite3.connect(db_path) as conn:
+            versions = [r[0] for r in conn.execute("SELECT version FROM schema_version ORDER BY version").fetchall()]
+            assert 55 in versions
+            expr_indexes = {
+                r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='expressions'").fetchall()
+            }
+            assert "ix_expressions_text_fingerprint" in expr_indexes
+
+        # Idempotent on re-run
+        migrate.run_migrations(db_path, allow_path_mismatch=True)
+
+
+def test_upgrade_from_v54_without_text_fingerprint_column(tmp_path: Path):
+    """Simulate a v54 DB that predates text_fingerprint; 055 must add both column and index."""
+    db_path = tmp_path / "v54_no_col.db"
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            "CREATE TABLE schema_version (version INTEGER PRIMARY KEY, applied_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)"
+        )
+        conn.execute("CREATE TABLE expressions (id INTEGER PRIMARY KEY, content TEXT NOT NULL)")
+        for v in range(1, 55):
+            if v in (9, 10):
+                continue
+            conn.execute("INSERT INTO schema_version (version) VALUES (?)", (v,))
+        conn.commit()
+
+    migrate.run_migrations(db_path, allow_path_mismatch=True)
+
+    with sqlite3.connect(db_path) as conn:
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(expressions)").fetchall()}
+        assert "text_fingerprint" in cols
+        indexes = {
+            r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='expressions'").fetchall()
+        }
+        assert "ix_expressions_text_fingerprint" in indexes
+        versions = [r[0] for r in conn.execute("SELECT version FROM schema_version ORDER BY version").fetchall()]
+        assert 55 in versions
+
+    migrate.run_migrations(db_path, allow_path_mismatch=True)
+
+
+def test_migration_runner_does_not_swallow_non_idempotent_errors(tmp_path: Path, monkeypatch):
+    """Syntax errors, missing tables, lock errors, and mismatched names must raise MigrationError."""
+    # Unit checks on exact DDL conflict matching
+    assert migrate._is_expected_idempotent_ddl_error(
+        "CREATE TABLE t2 (id INT);",
+        sqlite3.OperationalError("table t1 already exists"),
+    ) is False
+    assert migrate._is_expected_idempotent_ddl_error(
+        "CREATE INDEX ix_b ON t(c);",
+        sqlite3.OperationalError("index ix_a already exists"),
+    ) is False
+    assert migrate._is_expected_idempotent_ddl_error(
+        "SELECT 1;",
+        sqlite3.OperationalError("database is locked"),
+    ) is False
+    assert migrate._is_expected_idempotent_ddl_error(
+        "ALTER TABLE expressions ADD COLUMN foo TEXT;",
+        sqlite3.OperationalError("duplicate column name: bar"),
+    ) is False
+    assert migrate._is_expected_idempotent_ddl_error(
+        "ALTER TABLE expressions ADD COLUMN foo TEXT;",
+        sqlite3.OperationalError("duplicate column name: foo"),
+    ) is True
+
+    for idx, (fname, sql_text) in enumerate([
+        ("001_syntax.sql", "CREAT TABLE broken (id INT);"),
+        ("001_missing_table.sql", "ALTER TABLE nonexistent ADD COLUMN foo TEXT;"),
+        ("001_missing_select.sql", "SELECT * FROM t_missing;"),
+    ]):
+        mig_dir = tmp_path / f"mig_{idx}"
+        mig_dir.mkdir()
+        (mig_dir / fname).write_text(sql_text, encoding="utf-8")
+        monkeypatch.setattr(migrate, "MIGRATIONS_DIR", mig_dir)
+        db_path = tmp_path / f"bad_{idx}.db"
+        with pytest.raises(MigrationError):
+            migrate.run_migrations(db_path, allow_path_mismatch=True)

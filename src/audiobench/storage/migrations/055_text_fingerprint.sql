@@ -1,4 +1,4 @@
--- Migration 054: Add text_fingerprint to expressions for near-duplicate detection.
+-- Migration 055: Add text_fingerprint to expressions for near-duplicate detection.
 --
 -- A MinHash signature (128 permutations, 3-character shingles) stored as a hex string.
 -- Used to identify verbatim or near-verbatim textual duplication across distinct work_ids,

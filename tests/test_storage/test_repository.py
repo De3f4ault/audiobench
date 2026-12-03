@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 from unittest.mock import patch
 
@@ -175,7 +176,7 @@ class TestOverwritePath:
             duration_seconds=60.0,
             sample_rate=16000,
             channels=1,
-            file_hash="regression_test_hash_overwrite_path",
+            file_hash=hashlib.sha256(b"regression_test_hash_overwrite_path").hexdigest(),
         )
         transcript = _make_transcript(text="Regression: overwrite path")
 

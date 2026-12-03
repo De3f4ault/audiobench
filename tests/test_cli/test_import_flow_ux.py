@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -140,7 +141,7 @@ def test_batch_allocation_hybrid_strategy(tmp_path: Path, monkeypatch):
             "destination": tmp_path / a["file"].name,
             "engine": a["engine"],
             "is_duplicate": False,
-            "file_hash": f"hash_{a['file'].name}",
+            "file_hash": hashlib.sha256(a["file"].name.encode()).hexdigest(),
             "companion_file": a.get("companion_file"),
             "tqs_score": a.get("tqs_score"),
             "copy_method": "reflink",
@@ -188,7 +189,7 @@ def test_batch_allocation_non_interactive_whisper(tmp_path: Path):
             "destination": tmp_path / a["file"].name,
             "engine": a["engine"],
             "is_duplicate": False,
-            "file_hash": f"hash_{a['file'].name}",
+            "file_hash": hashlib.sha256(a["file"].name.encode()).hexdigest(),
             "copy_method": "reflink",
         } for a in allocs]
     mock_importer.run_import_jobs.side_effect = fake_run
@@ -293,7 +294,7 @@ def test_post_import_launchpad_transcribe_action(tmp_path: Path, monkeypatch):
         file_name="lecture.mp3",
         file_size_bytes=1024,
         format="mp3",
-        file_hash="mock_hash",
+        file_hash=hashlib.sha256(b"mock_hash").hexdigest(),
         tags='["engine_preference: whisper", "model_preference: large-v3"]',
     )
 
@@ -337,7 +338,7 @@ def test_post_import_launchpad_cart_action(tmp_path: Path, monkeypatch):
         file_name="audio.mp3",
         file_size_bytes=2048,
         format="mp3",
-        file_hash="mock_hash_2",
+        file_hash=hashlib.sha256(b"mock_hash_2").hexdigest(),
         tags='["engine_preference: gemini"]',
     )
 

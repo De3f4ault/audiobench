@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from pathlib import Path
 
@@ -11,6 +12,66 @@ from audiobench.exceptions import MigrationError
 logger = get_logger("storage.migrate")
 
 MIGRATIONS_DIR = Path(__file__).parent / "migrations"
+
+
+def _split_sql_statements(sql_script: str) -> list[str]:
+    """Split a SQL migration script into individual complete statements.
+
+    Strips full-line `--` comments before feeding lines to
+    `sqlite3.complete_statement` so trailing comments or semicolons inside
+    comments do not interfere, while multi-line `CREATE TRIGGER ... BEGIN ... END;`
+    blocks remain intact.
+    """
+    cleaned_lines = [
+        line for line in sql_script.splitlines(keepends=True)
+        if not line.lstrip().startswith("--")
+    ]
+    statements: list[str] = []
+    buffer = ""
+    for line in cleaned_lines:
+        buffer += line
+        if sqlite3.complete_statement(buffer):
+            stmt = buffer.strip()
+            if stmt:
+                statements.append(stmt)
+            buffer = ""
+    trailing = buffer.strip()
+    if trailing:
+        statements.append(trailing)
+    return statements
+
+
+def _is_expected_idempotent_ddl_error(stmt: str, err: sqlite3.OperationalError) -> bool:
+    """Return True only when *err* is an exact SQLite DDL conflict for the target object in *stmt*.
+
+    Never ignores transient/fatal errors such as `database is locked`,
+    `syntax error`, `no such table`, or mismatches on unrelated object names.
+    """
+    norm_stmt = " ".join(stmt.lower().split())
+    err_msg = str(err).strip().lower()
+
+    m_col = re.match(
+        r'^alter\s+table\s+["`\[]?[a-z0-9_]+["`\]]?\s+add\s+(?:column\s+)?["`\[]?([a-z0-9_]+)["`\]]?\b',
+        norm_stmt,
+    )
+    if m_col and err_msg == f"duplicate column name: {m_col.group(1)}":
+        return True
+
+    m_idx = re.match(
+        r'^create\s+(?:unique\s+)?index\s+(?:if\s+not\s+exists\s+)?["`\[]?([a-z0-9_]+)["`\]]?\b',
+        norm_stmt,
+    )
+    if m_idx and err_msg == f"index {m_idx.group(1)} already exists":
+        return True
+
+    m_tbl = re.match(
+        r'^create\s+table\s+(?:if\s+not\s+exists\s+)?["`\[]?([a-z0-9_]+)["`\]]?\b',
+        norm_stmt,
+    )
+    if m_tbl and err_msg == f"table {m_tbl.group(1)} already exists":
+        return True
+
+    return False
 
 
 def run_migrations(db_path: Path, *, allow_path_mismatch: bool = False) -> None:
@@ -106,19 +167,22 @@ def run_migrations(db_path: Path, *, allow_path_mismatch: bool = False) -> None:
             sql_script = sql_file.read_text(encoding="utf-8")
 
             try:
-                # Execute script in transaction
-                conn.executescript(sql_script)
+                if not conn.in_transaction:
+                    conn.execute("BEGIN")
+                for stmt in _split_sql_statements(sql_script):
+                    try:
+                        conn.execute(stmt)
+                    except sqlite3.OperationalError as stmt_err:
+                        if _is_expected_idempotent_ddl_error(stmt, stmt_err):
+                            logger.info(
+                                "Ignoring idempotent DDL conflict in %s: %s",
+                                sql_file.name,
+                                stmt_err,
+                            )
+                            continue
+                        raise
                 conn.execute("INSERT INTO schema_version (version) VALUES (?)", (version,))
                 conn.commit()
-            except sqlite3.OperationalError as e:
-                if "duplicate column name" in str(e).lower():
-                    logger.info("Ignoring duplicate column error for %s", sql_file.name)
-                    conn.rollback()
-                    conn.execute("INSERT INTO schema_version (version) VALUES (?)", (version,))
-                    conn.commit()
-                else:
-                    conn.rollback()
-                    raise MigrationError(f"Failed to apply {sql_file.name}: {e}") from e
             except sqlite3.Error as e:
                 conn.rollback()
                 raise MigrationError(f"Failed to apply {sql_file.name}: {e}") from e

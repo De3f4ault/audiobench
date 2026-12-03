@@ -12,6 +12,7 @@ Verifies:
 
 from __future__ import annotations
 
+import hashlib
 from datetime import UTC, datetime
 import pytest
 
@@ -41,14 +42,14 @@ def upgrader_env(test_db):
         af1 = AudioFileRecord(
             file_name="Meditations - Marcus Aurelius.mp3",
             file_path="/audio/meditations.mp3",
-            file_hash="hash_aurelius_12345",
+            file_hash=hashlib.sha256(b"hash_aurelius_12345").hexdigest(),
             duration_seconds=3600.0,
         )
         # File 2: Second audio file in same batch
         af2 = AudioFileRecord(
             file_name="Letters from a Stoic - Seneca.mp3",
             file_path="/audio/seneca.mp3",
-            file_hash="hash_seneca_67890",
+            file_hash=hashlib.sha256(b"hash_seneca_67890").hexdigest(),
             duration_seconds=1800.0,
         )
         session.add_all([af1, af2])

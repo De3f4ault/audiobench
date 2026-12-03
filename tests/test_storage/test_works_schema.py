@@ -54,7 +54,7 @@ def test_work_id_nullable_on_expression(tmp_path, monkeypatch):
 
     with sqlite3.connect(db_path) as conn:
         conn.execute("INSERT INTO works (id, title, created_at) VALUES (1, 'Test Work', '2023-01-01')")
-        conn.execute("INSERT INTO audio_files (file_path, file_name, file_size_bytes, duration_seconds, sample_rate, channels, created_at, format, tags, file_hash) VALUES ('x', 'y', 0, 0.0, 0, 0, '2023-01-01', 'mp3', '[]', 'hash')")
+        conn.execute("INSERT INTO audio_files (file_path, file_name, file_size_bytes, duration_seconds, sample_rate, channels, created_at, format, tags, file_hash) VALUES ('x', 'y', 0, 0.0, 0, 0, '2023-01-01', 'mp3', '[]', '0000000000000000000000000000000000000000000000000000000000000001')")
         conn.execute("INSERT INTO expressions (content, source_type, created_at) VALUES ('test', 'type', '2023-01-01')")
 
         # Since no exception is raised, nullable FK is respected

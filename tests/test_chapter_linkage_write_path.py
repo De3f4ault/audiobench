@@ -1,3 +1,4 @@
+import hashlib
 import pytest
 from audiobench.storage.repository import TranscriptionRepository
 from audiobench.transcribe.transcription_result import Segment, Transcript
@@ -16,7 +17,7 @@ def test_resolve_segment_chapters_single_chapter():
             duration_seconds=60.0,
             sample_rate=16000,
             channels=1,
-            file_hash="dummy_hash_single_001",
+            file_hash=hashlib.sha256(b"dummy_hash_single_001").hexdigest(),
         )
         session.add(af)
         session.flush()
@@ -59,7 +60,7 @@ def test_resolve_segment_chapters_multi_chapter():
             duration_seconds=120.0,
             sample_rate=16000,
             channels=1,
-            file_hash="dummy_hash_multi_002",
+            file_hash=hashlib.sha256(b"dummy_hash_multi_002").hexdigest(),
         )
         session.add(af)
         session.flush()

@@ -1,5 +1,6 @@
 """Unit tests for transcript_resolver module."""
 
+import hashlib
 import pytest
 from rich.console import Console
 
@@ -19,19 +20,19 @@ def seed_transcriptions(test_db):
         af1 = AudioFileRecord(
             file_name="way_of_zen_cd1.mp3",
             file_path="/tmp/audio/way_of_zen_cd1.mp3",
-            file_hash="hash1",
+            file_hash=hashlib.sha256(b"hash1").hexdigest(),
             duration_seconds=120.0,
         )
         af2 = AudioFileRecord(
             file_name="way_of_zen_cd2.mp3",
             file_path="/tmp/audio/way_of_zen_cd2.mp3",
-            file_hash="hash2",
+            file_hash=hashlib.sha256(b"hash2").hexdigest(),
             duration_seconds=180.0,
         )
         af3 = AudioFileRecord(
             file_name="meditation_guide.mp3",
             file_path="/tmp/audio/meditation_guide.mp3",
-            file_hash="hash3",
+            file_hash=hashlib.sha256(b"hash3").hexdigest(),
             duration_seconds=60.0,
         )
         session.add_all([af1, af2, af3])

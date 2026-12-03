@@ -121,7 +121,7 @@ def test_match_batch_flags_hash_mismatch(tmp_path: Path):
         ],
         "audio": {
             "file_name": "mismatch.mp3",
-            "file_hash": "different_hash_that_does_not_match",
+            "file_hash": "f" * 64,
             "duration_seconds": 10.0,
         }
     }
@@ -653,7 +653,7 @@ def test_match_batch_flags_physical_audio_duration_mismatch_even_if_json_metadat
             "file_name": "Final Spin-Part04.mp3",
             "file_size_bytes": 30590108,
             "duration_seconds": 2358.909,  # Internally consistent with segments!
-            "file_hash": "dummy_hash_1234",
+            "file_hash": "0" * 64,
         }
     }
     (root / "Final Spin-Part04.json").write_text(json.dumps(tx), encoding="utf-8")

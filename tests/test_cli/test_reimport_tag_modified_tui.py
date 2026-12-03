@@ -28,7 +28,7 @@ def test_reimport_tui_tag_modified_lifecycle(tmp_path, monkeypatch):
         ],
         "audio": {
             "file_name": "Chapter 06 A.mp3",
-            "file_hash": "different_id3_edited_hash_value_9999",
+            "file_hash": "d" * 64,
             "duration_seconds": 3100.604,
             "file_size_bytes": len(b"content-identical-audio-A" * 1000),
         }
@@ -95,7 +95,7 @@ def test_reimport_tui_tag_modified_lifecycle(tmp_path, monkeypatch):
         assert a_rec is not None
         tags = json.loads(a_rec.tags)
         assert tags["hash_verification"] == "bypassed_tag_modified"
-        assert tags["original_json_hash"] == "different_id3_edited_hash_value_9999"
+        assert tags["original_json_hash"] == "d" * 64
         assert tags["actual_audio_hash"] == actual_hash
         assert tags["duration_delta_sec"] == 0.044
 
@@ -119,7 +119,7 @@ def test_reimport_tui_interactive_failure_review_force_import(tmp_path, monkeypa
         ],
         "audio": {
             "file_name": "Chapter 06 B.mp3",
-            "file_hash": "different_id3_edited_hash_value_8888",
+            "file_hash": "e" * 64,
             "duration_seconds": 3100.604,
             "file_size_bytes": len(b"content-identical-audio-B" * 1000),
         }
@@ -168,6 +168,6 @@ def test_reimport_tui_interactive_failure_review_force_import(tmp_path, monkeypa
         assert a_rec is not None
         tags = json.loads(a_rec.tags)
         assert tags["hash_verification"] == "bypassed_tag_modified"
-        assert tags["original_json_hash"] == "different_id3_edited_hash_value_8888"
+        assert tags["original_json_hash"] == "e" * 64
         assert tags["actual_audio_hash"] == actual_hash
         assert tags["duration_delta_sec"] == 0.044

@@ -39,7 +39,7 @@ def test_parse_json(tmp_path: Path):
             "duration_seconds": 10.5,
             "sample_rate": 44100,
             "channels": 2,
-            "file_hash": "abc123hash"
+            "file_hash": "a" * 64
         },
         "text": "Hello world",
         "word_count": 2,
@@ -55,7 +55,7 @@ def test_parse_json(tmp_path: Path):
     assert len(transcript.segments[0].words) == 2
 
     assert raw_audio is not None
-    assert raw_audio["file_hash"] == "abc123hash"
+    assert raw_audio["file_hash"] == "a" * 64
 
 def test_parse_json_missing_schema_version_defaults_to_1(tmp_path: Path):
     data = {
@@ -114,13 +114,13 @@ def test_parse_txt(tmp_path: Path):
 
 def test_build_audio_metadata_hash_match(tmp_path: Path, monkeypatch):
     import audiobench.transcribe.transcription_result as result_mod
-    monkeypatch.setattr(result_mod.AudioMetadata, "compute_file_hash", lambda p: "myhash")
+    monkeypatch.setattr(result_mod.AudioMetadata, "compute_file_hash", lambda p: "b" * 64)
 
     local_mp3 = tmp_path / "local.mp3"
     local_mp3.write_bytes(b"dummy")
 
     raw_audio = {
-        "file_hash": "myhash",
+        "file_hash": "b" * 64,
         "file_name": "orig.mp3",
         "file_size_bytes": 100,
         "format": "mp3",
@@ -130,18 +130,18 @@ def test_build_audio_metadata_hash_match(tmp_path: Path, monkeypatch):
     }
 
     metadata = build_audio_metadata(local_mp3, raw_audio)
-    assert metadata.file_hash == "myhash"
+    assert metadata.file_hash == "b" * 64
     assert metadata.file_name == "orig.mp3"
     assert metadata.duration_seconds == 10.0
 
 def test_build_audio_metadata_hash_mismatch(tmp_path: Path, monkeypatch):
     import audiobench.transcribe.transcription_result as result_mod
-    monkeypatch.setattr(result_mod.AudioMetadata, "compute_file_hash", lambda p: "myhash")
+    monkeypatch.setattr(result_mod.AudioMetadata, "compute_file_hash", lambda p: "b" * 64)
 
     local_mp3 = tmp_path / "local.mp3"
     local_mp3.write_bytes(b"dummy")
 
-    raw_audio = {"file_hash": "wronghash"}
+    raw_audio = {"file_hash": "c" * 64}
 
     with pytest.raises(HashMismatchError, match="Hash mismatch"):
         build_audio_metadata(local_mp3, raw_audio)

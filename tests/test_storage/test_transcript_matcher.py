@@ -19,7 +19,7 @@ def matcher_session(test_db):
         af1 = AudioFileRecord(
             file_name="Deep Work - Cal Newport.mp3",
             file_path="/audio/Deep Work - Cal Newport.mp3",
-            file_hash="abcdef0123456789abcdef0123456789",
+            file_hash="abcdef0123456789" * 4,
             duration_seconds=3600.0,
         )
         af2 = AudioFileRecord(
@@ -64,7 +64,7 @@ def test_tier1_hash_match(matcher_session):
     data = {
         "audio": {
             "file_name": "DifferentName.mp3",
-            "file_hash": "ABCDEF0123456789abcdef0123456789",  # Case difference
+            "file_hash": "ABCDEF0123456789" * 2 + "abcdef0123456789" * 2,  # Case difference
         },
         "text": "Deep work text",
         "segments": [{"start": 0.0, "end": 10.0, "text": "Deep work text"}],
@@ -131,7 +131,7 @@ def test_match_file(matcher_session, tmp_path):
     json_file.write_text(
         json.dumps({
             "schema_version": "1",
-            "audio": {"file_hash": "abcdef0123456789abcdef0123456789"},
+            "audio": {"file_hash": "abcdef0123456789" * 4},
             "text": "Deep work text",
             "segments": [],
         }),

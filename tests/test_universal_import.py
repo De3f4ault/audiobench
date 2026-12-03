@@ -145,7 +145,7 @@ def test_companion_sidecar_detection_and_import(tmp_path: Path, monkeypatch):
             "destination": dest_audio,
             "engine": allocations[0]["engine"],
             "is_duplicate": False,
-            "file_hash": "mock_hash_123",
+            "file_hash": "a" * 64,
             "companion_file": allocations[0].get("companion_file"),
             "tqs_score": allocations[0].get("tqs_score"),
         }]

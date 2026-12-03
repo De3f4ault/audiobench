@@ -245,7 +245,7 @@ def test_headless_class_b_defers_without_biometric_flood(tmp_path: Path) -> None
         duration_seconds=1800.0,
         sample_rate=16000,
         channels=1,
-        file_hash="mock_hash_class_b_test",
+        file_hash="b0" * 32,
     )
     transcript = Transcript(
         segments=[Segment(id=0, start=0.0, end=5.0, text="Discussing the architecture.")],
@@ -286,7 +286,7 @@ def test_review_resolution_lifecycle(tmp_path: Path) -> None:
         duration_seconds=1800.0,
         sample_rate=16000,
         channels=1,
-        file_hash="mock_hash_resolve_test",
+        file_hash="b1" * 32,
     )
     transcript = Transcript(
         segments=[Segment(id=0, start=0.0, end=5.0, text="Test segment.", privacy_tier=1)],
@@ -329,7 +329,7 @@ def test_direct_schedule_biometric_pass_intercepts_audiobook(tmp_path: Path) -> 
         duration_seconds=36000.0,
         sample_rate=44100,
         channels=2,
-        file_hash="mock_hash_direct_schedule_test",
+        file_hash="b2" * 32,
     )
     transcript = Transcript(
         segments=[Segment(id=0, start=0.0, end=5.0, text="Intro to pragmatic programmer.")],
@@ -374,7 +374,7 @@ def test_tui_b_toggle_persistence_and_invariants(tmp_path: Path) -> None:
         duration_seconds=1200.0,
         sample_rate=16000,
         channels=1,
-        file_hash="mock_hash_tui_b_toggle",
+        file_hash="b3" * 32,
     )
     transcript = Transcript(
         segments=[Segment(id=0, start=0.0, end=5.0, text="Deep work chapter notes.")],
