@@ -531,3 +531,138 @@ class TestRepositoryImportToLibrary:
     def test_repository_no_longer_exposes_unsafe_copy_with_reflink(self):
         assert not hasattr(TranscriptionRepository, "_copy_with_reflink")
 
+
+class TestBackgroundImporterPathA:
+    """Wave 2 Path A tests for BackgroundImporter wired through LibraryFileWriter."""
+
+    @pytest.fixture
+    def isolated_importer(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        from audiobench.storage.importer import BackgroundImporter
+
+        data_dir = tmp_path / "data"
+        data_dir.mkdir(parents=True, exist_ok=True)
+        monkeypatch.setenv("AUDIOBENCH_DATA_DIR", str(data_dir))
+        invalidate_settings_cache()
+        try:
+            yield BackgroundImporter(max_workers=4)
+        finally:
+            invalidate_settings_cache()
+
+    def test_d7_concurrent_same_filename_imports_land_distinct_via_mkstemp(
+        self,
+        tmp_path: Path,
+        isolated_importer,
+        monkeypatch: pytest.MonkeyPatch,
+    ):
+        import tempfile
+
+        src_files: list[Path] = []
+        for idx in range(4):
+            sub = tmp_path / f"book_{idx}"
+            sub.mkdir()
+            f = sub / "Chapter 01.mp3"
+            f.write_bytes(f"unique-chapter-{idx}-".encode() * 4000)
+            src_files.append(f)
+
+        # Force stream_copy so all 4 threads execute full copy + staging concurrently.
+        monkeypatch.setattr(
+            fcntl,
+            "ioctl",
+            lambda *_a, **_kw: (_ for _ in ()).throw(OSError(errno.EOPNOTSUPP, "force stream")),
+        )
+
+        mkstemp_paths: list[Path] = []
+        real_mkstemp = tempfile.mkstemp
+
+        def spy_mkstemp(*args, **kwargs):
+            fd, path = real_mkstemp(*args, **kwargs)
+            mkstemp_paths.append(Path(path))
+            return fd, path
+
+        monkeypatch.setattr(tempfile, "mkstemp", spy_mkstemp)
+
+        allocations = [{"file": f, "engine": "whisper"} for f in src_files]
+        results = isolated_importer.run_import_jobs(allocations)
+
+        assert len(results) == 4
+        destinations = [r["destination"] for r in results]
+        assert len(set(destinations)) == 4
+        assert all(p.parent == isolated_importer.library_dir for p in destinations)
+        assert {p.read_bytes() for p in destinations} == {f.read_bytes() for f in src_files}
+        assert len(mkstemp_paths) == 4
+        assert all(
+            p.parent == isolated_importer.library_dir
+            and p.name.startswith(".import_")
+            and p.name.endswith(".tmp")
+            for p in mkstemp_paths
+        )
+        assert not list(isolated_importer.library_dir.glob("*.tmp"))
+
+    def test_d14_stalled_read_raises_timeout_and_cleans_temp(
+        self,
+        tmp_path: Path,
+        isolated_importer,
+        monkeypatch: pytest.MonkeyPatch,
+    ):
+        import time
+
+        lw = _load_library_writer()
+        src = tmp_path / "stalled_mount.m4b"
+        src.write_bytes(b"M" * 4096)
+        src_ino = src.stat().st_ino
+
+        monkeypatch.setattr(
+            fcntl,
+            "ioctl",
+            lambda *_a, **_kw: (_ for _ in ()).throw(OSError(errno.EOPNOTSUPP, "force stream")),
+        )
+        monkeypatch.setattr(lw.LibraryFileWriter, "DEFAULT_TIMEOUT_SECONDS", 0.05)
+        monkeypatch.setattr(lw.LibraryFileWriter, "DEFAULT_CHUNK_SIZE", 512)
+
+        real_read = os.read
+        real_fstat = os.fstat
+
+        def stalled_read(fd: int, length: int) -> bytes:
+            if real_fstat(fd).st_ino == src_ino:
+                time.sleep(0.03)
+            return real_read(fd, length)
+
+        monkeypatch.setattr(os, "read", stalled_read)
+
+        with pytest.raises(lw.LibraryWriteTimeoutError):
+            isolated_importer._process_single_import({"file": src, "engine": "whisper"})
+
+        assert list(isolated_importer.library_dir.iterdir()) == []
+
+    def test_importer_fires_progress_and_file_done_callbacks(
+        self,
+        tmp_path: Path,
+        isolated_importer,
+    ):
+        payload = b"callback-audio-" * 1000
+        src = tmp_path / "cb_test.mp3"
+        src.write_bytes(payload)
+
+        progress_calls: list[tuple[int, int, str]] = []
+        done_calls: list[tuple[Path, Path, str]] = []
+        isolated_importer.set_callbacks(
+            progress=lambda total, copied, name: progress_calls.append((total, copied, name)),
+            file_done=lambda s, d, eng: done_calls.append((s, d, eng)),
+        )
+
+        results = isolated_importer.run_import_jobs([{"file": src, "engine": "gemini"}])
+
+        assert len(results) == 1
+        assert len(progress_calls) >= 1
+        assert progress_calls[-1][0] == len(payload)
+        assert progress_calls[-1][1] == len(payload)
+        assert len(done_calls) == 1
+        assert done_calls[0][0] == src
+        assert done_calls[0][1] == results[0]["destination"]
+        assert done_calls[0][2] == "gemini"
+
+    def test_importer_no_longer_exposes_copy_file_streaming(self):
+        from audiobench.storage.importer import BackgroundImporter
+
+        assert not hasattr(BackgroundImporter, "_copy_file_streaming")
+

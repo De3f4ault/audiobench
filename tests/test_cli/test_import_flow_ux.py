@@ -216,74 +216,56 @@ def test_batch_allocation_non_interactive_whisper(tmp_path: Path):
             assert alloc["model"] == "medium"
 
 
-def test_cow_reflink_and_streaming_copy(tmp_path: Path):
-    """Verify BackgroundImporter CoW reflink attempt and stream fallback."""
-    importer = BackgroundImporter()
-    src = tmp_path / "sample.mp3"
-    src.write_bytes(b"0123456789" * 100)
-    dst = tmp_path / "library" / "sample.mp3"
-    dst.parent.mkdir(parents=True, exist_ok=True)
+def test_cow_reflink_and_streaming_copy(tmp_path: Path, monkeypatch):
+    """Verify BackgroundImporter uses LibraryFileWriter for reflink and stream fallback."""
+    import errno
+    import fcntl
+    from audiobench.core.settings import invalidate_settings_cache
 
-    # 1. Test streaming fallback when reflink fails
-    with patch("subprocess.run") as mock_sub:
-        mock_sub.return_value.returncode = 1  # reflink unsupported
-        success, method = importer._copy_file_streaming(src, dst, src.name)
-        assert success is True
-        assert method == "stream_copy"
-        assert dst.exists()
-        assert dst.read_bytes() == src.read_bytes()
+    data_dir = tmp_path / "data"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setenv("AUDIOBENCH_DATA_DIR", str(data_dir))
+    invalidate_settings_cache()
 
-    # 2. Test reflink when subprocess cp succeeds
-    dst2 = tmp_path / "library" / "sample2.mp3"
-    with patch("subprocess.run") as mock_sub:
-        def fake_cp(cmd, **kwargs):
-            # simulate cp creating the destination
-            Path(cmd[4]).write_bytes(src.read_bytes())
-            res = MagicMock()
-            res.returncode = 0
-            return res
-        mock_sub.side_effect = fake_cp
-        success2, method2 = importer._copy_file_streaming(src, dst2, "sample2.mp3")
-        assert success2 is True
-        assert method2 == "reflink"
-        assert dst2.exists()
+    try:
+        importer = BackgroundImporter()
+        assert not hasattr(BackgroundImporter, "_copy_file_streaming")
 
-    # 3. Test Windows platform fallback: does NOT invoke subprocess cp
-    dst3 = tmp_path / "library" / "sample3.mp3"
-    with patch("sys.platform", "win32"), \
-         patch("audiobench.storage.importer._clone_refs_windows", return_value=False), \
-         patch("subprocess.run") as mock_sub:
-        success3, method3 = importer._copy_file_streaming(src, dst3, "sample3.mp3")
-        assert success3 is True
-        assert method3 == "stream_copy"
-        assert dst3.exists()
-        mock_sub.assert_not_called()
+        payload = b"0123456789" * 100
+        src = tmp_path / "sample.mp3"
+        src.write_bytes(payload)
 
-    # 4. Test Windows ReFS block cloning success
-    dst4 = tmp_path / "library" / "sample4.mp3"
-    with patch("sys.platform", "win32"), \
-         patch("audiobench.storage.importer._clone_refs_windows") as mock_refs:
-        def fake_refs(s, d):
-            d.write_bytes(s.read_bytes())
-            return True
-        mock_refs.side_effect = fake_refs
-        success4, method4 = importer._copy_file_streaming(src, dst4, "sample4.mp3")
-        assert success4 is True
-        assert method4 == "reflink"
-        assert dst4.exists()
+        # 1. Stream fallback when FICLONE raises EOPNOTSUPP
+        with patch.object(
+            fcntl,
+            "ioctl",
+            side_effect=OSError(errno.EOPNOTSUPP, "reflink unsupported"),
+        ):
+            res = importer._process_single_import({"file": src, "engine": "whisper"})
+            assert res is not None
+            assert res["copy_method"] == "stream_copy"
+            assert res["destination"].exists()
+            assert res["destination"].read_bytes() == payload
 
-    # 5. Test macOS native clonefile
-    dst5 = tmp_path / "library" / "sample5.mp3"
-    with patch("os.clonefile", create=True) as mock_clone, \
-         patch("subprocess.run") as mock_sub:
-        def fake_clone(s, d):
-            Path(d).write_bytes(Path(s).read_bytes())
-        mock_clone.side_effect = fake_clone
-        success5, method5 = importer._copy_file_streaming(src, dst5, "sample5.mp3")
-        assert success5 is True
-        assert method5 == "reflink"
-        assert dst5.exists()
-        mock_sub.assert_not_called()
+        # 2. Reflink path when FICLONE succeeds
+        src2 = tmp_path / "sample2.mp3"
+        src2.write_bytes(payload + b"extra")
+
+        def fake_ioctl(tmp_fd: int, _req: int, src_fd: int) -> int:
+            import os
+
+            os.lseek(src_fd, 0, os.SEEK_SET)
+            os.write(tmp_fd, os.read(src_fd, 4096))
+            return 0
+
+        with patch.object(fcntl, "ioctl", side_effect=fake_ioctl):
+            res2 = importer._process_single_import({"file": src2, "engine": "whisper"})
+            assert res2 is not None
+            assert res2["copy_method"] == "reflink"
+            assert res2["destination"].exists()
+            assert res2["destination"].read_bytes() == src2.read_bytes()
+    finally:
+        invalidate_settings_cache()
 
 
 def test_post_import_launchpad_transcribe_action(tmp_path: Path, monkeypatch):
