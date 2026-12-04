@@ -270,6 +270,34 @@ def WorkAssignedBackfill() -> int:
     return inserted
 
 
+def OrphanedTempFileCleanup(
+    library_dir=None,
+    max_age_seconds: float = 24 * 3600,
+) -> int:
+    """Sweep ``data/library/**/*.tmp`` files older than *max_age_seconds* left behind by SIGKILL."""
+    import time
+    from pathlib import Path
+
+    from audiobench.core.settings import get_settings
+
+    target_dir = Path(library_dir) if library_dir is not None else (get_settings().data_dir / "library")
+    if not target_dir.exists():
+        return 0
+
+    cutoff = time.time() - max_age_seconds
+    removed = 0
+    for tmp_file in target_dir.rglob("*.tmp"):
+        if not tmp_file.is_file():
+            continue
+        try:
+            if tmp_file.stat().st_mtime < cutoff:
+                tmp_file.unlink(missing_ok=True)
+                removed += 1
+        except OSError as exc:
+            logger.warning("OrphanedTempFileCleanup: failed to remove %s: %s", tmp_file, exc)
+    return removed
+
+
 # ---------------------------------------------------------------------------
 # Factory — returns the fully-registered container used in _serve()
 # ---------------------------------------------------------------------------
@@ -286,5 +314,6 @@ def get_startup_recovery(sweep_state=None) -> StartupRecovery:
     recovery.register(RecoveryStep(name="unindexed_expressions",
                                    fn=lambda: UnindexedExpressionRecovery(sweep_state)))
     recovery.register(RecoveryStep(name="work_assigned_backfill", fn=WorkAssignedBackfill))
+    recovery.register(RecoveryStep(name="orphaned_tmp_cleanup", fn=OrphanedTempFileCleanup))
     return recovery
 

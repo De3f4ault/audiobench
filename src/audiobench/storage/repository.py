@@ -49,7 +49,11 @@ class TranscriptionRepository:
         from pathlib import Path
 
         from audiobench.core.settings import get_settings
-        from audiobench.storage.library_writer import LibraryFileWriter, LibraryWriteError
+        from audiobench.storage.library_writer import (
+            LibraryFileWriter,
+            LibraryWriteError,
+            copy_sidecar_atomic,
+        )
 
         settings = get_settings()
         library_dir = settings.data_dir / "library"
@@ -85,9 +89,9 @@ class TranscriptionRepository:
                                 shutil.move(str(sidecar), str(sidecar_target))
                                 moved_pairs.append((sidecar_target, sidecar))
                             except OSError:
-                                shutil.copy2(str(sidecar), str(sidecar_target))
+                                copy_sidecar_atomic(sidecar, sidecar_target, overwrite=False)
                         else:
-                            shutil.copy2(str(sidecar), str(sidecar_target))
+                            copy_sidecar_atomic(sidecar, sidecar_target, overwrite=False)
 
             if move:
                 try:

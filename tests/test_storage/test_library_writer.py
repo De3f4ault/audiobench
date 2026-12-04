@@ -511,17 +511,17 @@ class TestRepositoryImportToLibrary:
                 raise OSError(errno.EIO, "simulated sidecar failure")
             return real_move(src_arg, dst_arg, *args, **kwargs)
 
-        real_copy2 = shutil.copy2
-
-        def fail_sidecar_copy2(src_arg, dst_arg, *args, **kwargs):
-            if str(src_arg).endswith(".srt"):
-                raise OSError(errno.EIO, "simulated sidecar copy2 failure")
-            return real_copy2(src_arg, dst_arg, *args, **kwargs)
-
+        lw = _load_library_writer()
         monkeypatch.setattr(shutil, "move", fail_sidecar_move)
-        monkeypatch.setattr(shutil, "copy2", fail_sidecar_copy2)
+        monkeypatch.setattr(
+            lw,
+            "copy_sidecar_atomic",
+            lambda *_a, **_kw: (_ for _ in ()).throw(
+                lw.LibraryWriteError("simulated sidecar atomic copy failure")
+            ),
+        )
 
-        with pytest.raises(OSError):
+        with pytest.raises(StorageError):
             isolated_repo._import_to_library(str(src), move=True)
 
         assert src.exists()
@@ -882,3 +882,136 @@ class TestWave3DedupeAndNaming:
             assert rec.file_hash == expected_sha
             assert len(rec.file_hash) == 64
 
+
+class TestWaves5And6:
+    """Wave 5 (D11, D12, D15) and Wave 6 (D10, D18) regression tests."""
+
+    def test_d18_write_atomic_normalizes_mode_to_0644(self, tmp_path: Path):
+        lw = _load_library_writer()
+        src = tmp_path / "mode_src.mp3"
+        src.write_bytes(b"mode-test-bytes")
+        os.chmod(src, 0o600)
+        dest_dir = tmp_path / "library"
+
+        result = lw.LibraryFileWriter().write_atomic(src, dest_dir, "mode_dst.mp3")
+
+        assert stat.S_IMODE(result.destination.stat().st_mode) == 0o644
+
+    def test_d11_cli_reporting_shows_stream_copy_without_zero_space_claim(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        from unittest.mock import MagicMock, patch
+        from audiobench.cli.commands import import_cmd as import_mod
+        from audiobench.core.db_engine import init_db
+
+        data_dir = tmp_path / "data"
+        data_dir.mkdir(parents=True, exist_ok=True)
+        monkeypatch.setenv("AUDIOBENCH_DATA_DIR", str(data_dir))
+        invalidate_settings_cache()
+        init_db()
+
+        try:
+            src = tmp_path / "streamed.mp3"
+            payload = b"streamed-audio-" * 100
+            src.write_bytes(payload)
+            expected_sha = hashlib.sha256(payload).hexdigest()
+            dst = data_dir / "library" / f"{expected_sha[:8]}_streamed.mp3"
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(payload)
+
+            mock_importer = MagicMock()
+            mock_importer.run_import_jobs.return_value = [
+                {
+                    "source": src,
+                    "destination": dst,
+                    "engine": "whisper",
+                    "is_duplicate": False,
+                    "file_hash": expected_sha,
+                    "copy_method": "stream_copy",
+                }
+            ]
+
+            printed: list[str] = []
+            monkeypatch.setattr(
+                import_mod.console,
+                "print",
+                lambda *args, **_kw: printed.append(" ".join(str(a) for a in args)),
+            )
+
+            with patch("audiobench.storage.importer.BackgroundImporter", return_value=mock_importer), \
+                 patch.object(import_mod, "run_post_import_launchpad"), \
+                 patch.object(import_mod, "extract_metadata", return_value=("Streamed Book", "Author")):
+                import_mod.run_import_flow(
+                    initial_mode="MODE_AUDIO",
+                    target_files=[src],
+                    default_engine="whisper",
+                    interactive=False,
+                )
+
+            joined = "\n".join(printed)
+            assert "stream_copy" in joined
+            assert "0 duplicated disk space" not in joined
+        finally:
+            invalidate_settings_cache()
+
+    def test_d12_d15_sidecar_atomic_and_skip_if_exists_policy(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        lw = _load_library_writer()
+        src_srt = tmp_path / "lecture.srt"
+        src_srt.write_text("1\n00:00:00,000 --> 00:00:01,000\nnew text\n", encoding="utf-8")
+        dest_dir = tmp_path / "library"
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        dest_srt = dest_dir / "abc12345_lecture.srt"
+
+        # 1. Fresh copy succeeds atomically with 0644 and zero .tmp leftovers
+        copied = lw.copy_sidecar_atomic(src_srt, dest_srt)
+        assert copied is True
+        assert dest_srt.read_text(encoding="utf-8") == src_srt.read_text(encoding="utf-8")
+        assert stat.S_IMODE(dest_srt.stat().st_mode) == 0o644
+        assert not list(dest_dir.glob("*.tmp"))
+
+        # 2. D15 skip-if-exists: existing edited sidecar is NOT overwritten on re-import
+        dest_srt.write_text("edited-user-transcript", encoding="utf-8")
+        skipped = lw.copy_sidecar_atomic(src_srt, dest_srt)
+        assert skipped is False
+        assert dest_srt.read_text(encoding="utf-8") == "edited-user-transcript"
+
+        # 3. D12 atomicity: failed replace cleans up .tmp and preserves existing sidecar
+        monkeypatch.setattr(
+            os,
+            "replace",
+            lambda *_a, **_kw: (_ for _ in ()).throw(OSError(errno.EIO, "replace fail")),
+        )
+        with pytest.raises(lw.LibraryWriteError):
+            lw.copy_sidecar_atomic(src_srt, dest_srt, overwrite=True)
+        assert dest_srt.read_text(encoding="utf-8") == "edited-user-transcript"
+        assert not list(dest_dir.glob("*.tmp"))
+
+    def test_d10_startup_janitor_sweeps_old_tmp_ignores_fresh_tmp(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ):
+        import time
+        from audiobench.daemon.startup_recovery import OrphanedTempFileCleanup
+
+        lib_dir = tmp_path / "data" / "library"
+        sub_dir = lib_dir / "nested"
+        sub_dir.mkdir(parents=True, exist_ok=True)
+
+        old_tmp = sub_dir / ".import_stale.tmp"
+        old_tmp.write_bytes(b"orphaned-sigkill-bytes")
+        stale_ts = time.time() - (25 * 3600)  # 25h old (> 24h)
+        os.utime(old_tmp, (stale_ts, stale_ts))
+
+        fresh_tmp = lib_dir / ".import_active.tmp"
+        fresh_tmp.write_bytes(b"active-import-bytes")
+
+        real_audio = lib_dir / "deadbeef_real.mp3"
+        real_audio.write_bytes(b"real-audio")
+
+        removed = OrphanedTempFileCleanup(library_dir=lib_dir)
+
+        assert removed == 1
+        assert not old_tmp.exists()
+        assert fresh_tmp.exists()
+        assert real_audio.exists()

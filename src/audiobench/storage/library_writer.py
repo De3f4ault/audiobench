@@ -147,6 +147,7 @@ class LibraryFileWriter:
                     f"expected {expected_sha256}, got {sha256}"
                 )
 
+            os.fchmod(tmp_fd, 0o644)
             os.fsync(tmp_fd)
             os.close(tmp_fd)
             tmp_fd = None
@@ -308,3 +309,21 @@ def write_atomic(
         chunk_size=chunk_size,
         timeout_seconds=timeout_seconds,
     ).write_atomic(src, dest_dir, dest_name, expected_sha256=expected_sha256)
+
+
+def copy_sidecar_atomic(
+    src: Path | str,
+    dst: Path | str,
+    *,
+    overwrite: bool = False,
+) -> bool:
+    """Atomically copy a sidecar file (.cue/.srt/.vtt/.json) with explicit skip-if-exists policy.
+
+    Returns ``True`` if copied, ``False`` if *dst* already exists and *overwrite* is ``False``.
+    """
+    src_path = Path(src)
+    dst_path = Path(dst)
+    if dst_path.exists() and not overwrite:
+        return False
+    LibraryFileWriter().write_atomic(src_path, dst_path.parent, dst_path.name)
+    return True

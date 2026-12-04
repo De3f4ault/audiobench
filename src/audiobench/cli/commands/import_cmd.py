@@ -591,9 +591,9 @@ def run_import_flow(
 
     console.print(f"\n  [{BOLD} {ACCENT}]✓ Successfully imported {len(results)} files![/]")
     if reflink_count > 0:
-        console.print(f"  [{DIM}]⚡ Reflink CoW clones: {reflink_count} (instantaneous, 0 duplicated disk space)[/]")
+        console.print(f"  [{DIM}]⚡ reflink CoW clones: {reflink_count} (instantaneous, 0 duplicated disk space)[/]")
     if stream_count > 0:
-        console.print(f"  [{DIM}]📦 Stream copied: {stream_count}[/]")
+        console.print(f"  [{DIM}]📦 stream_copy (full disk copy): {stream_count}[/]")
     if dup_count > 0:
         console.print(f"  [{DIM}]🔁 Deduplicated: {dup_count} (existing library files reused)[/]")
 
@@ -710,8 +710,9 @@ def run_import_flow(
             dest_sidecar = dest.with_suffix(companion_path.suffix.lower())
             try:
                 if companion_path.exists() and companion_path.resolve() != dest_sidecar.resolve():
-                    import shutil
-                    shutil.copy2(str(companion_path), str(dest_sidecar))
+                    from audiobench.storage.library_writer import copy_sidecar_atomic
+
+                    copy_sidecar_atomic(companion_path, dest_sidecar, overwrite=False)
 
                 parsed_tx, raw_meta = parse_transcript_file(dest_sidecar)
                 try:
