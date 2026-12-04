@@ -2124,7 +2124,10 @@ def _display_results(result: "ResearchResult", state: SearchSessionState | None 
 
 
 
-def _stream_expanded_synthesis(result: "ResearchResult") -> None:  # type: ignore[name-defined]
+def _stream_expanded_synthesis(
+    result: "ResearchResult",  # type: ignore[name-defined]
+    state: "SearchSessionState | None" = None,
+) -> None:
     """Generate and stream a deeply expanded synthesis using all fragments."""
     from rich.live import Live
     from rich.markdown import Markdown as RichMarkdown

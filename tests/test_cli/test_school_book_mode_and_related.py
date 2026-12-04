@@ -91,7 +91,8 @@ def school_test_db():
             work_id INTEGER REFERENCES works(id),
             community_id INTEGER,
             source_type TEXT DEFAULT 'transcription_chunk',
-            source_id INTEGER
+            source_id INTEGER,
+            text_fingerprint TEXT
         )
     """)
     cur.execute("""
@@ -156,16 +157,16 @@ def school_test_db():
     ]
     for idx, (wid, passg) in enumerate(zip(range(1, 7), passages), 1):
         cur.execute(
-            "INSERT INTO expressions VALUES (?, ?, ?, 2, 'transcription_chunk', ?)",
+            "INSERT INTO expressions (id, content, work_id, community_id, source_type, source_id) VALUES (?, ?, ?, 2, 'transcription_chunk', ?)",
             (100 + idx, passg, wid, wid),
         )
 
     # Populate expressions for School #01 (nodes 201 to 202)
     cur.execute(
-        "INSERT INTO expressions VALUES (201, 'The Lord is my shepherd, I shall not want. He makes me lie down in green pastures.', 7, 1, 'transcription_chunk', 7)"
+        "INSERT INTO expressions (id, content, work_id, community_id, source_type, source_id) VALUES (201, 'The Lord is my shepherd, I shall not want. He makes me lie down in green pastures.', 7, 1, 'transcription_chunk', 7)"
     )
     cur.execute(
-        "INSERT INTO expressions VALUES (202, 'Wisdom is a shelter as money is a shelter. But the advantage of knowledge preserves life.', 7, 1, 'transcription_chunk', 7)"
+        "INSERT INTO expressions (id, content, work_id, community_id, source_type, source_id) VALUES (202, 'Wisdom is a shelter as money is a shelter. But the advantage of knowledge preserves life.', 7, 1, 'transcription_chunk', 7)"
     )
 
     # Internal edges for School #02
@@ -260,8 +261,6 @@ def test_school_narrow_terminal_single_column_fallback(school_test_db, monkeypat
     assert not emoji_pattern.findall(output)
 
 
-# Pre-existing failure on HEAD (7fc8bd8): community_service.get_related_schools has ambiguous SQL column `author`.
-@pytest.mark.xfail(strict=True, reason="Pre-existing failure on HEAD (7fc8bd8): ambiguous column name: author in community_service.py:645")
 def test_related_command_with_school_focus(school_test_db, monkeypatch):
     """Verify \\related with school focus shows macro connected schools and micro bridge pairs in Book Mode."""
     monkeypatch.setattr(
@@ -309,7 +308,7 @@ def test_related_command_with_school_focus(school_test_db, monkeypatch):
     assert "School #01: Biblical Psalms and Divine Refuge" in output
 
     # 3. Section 2: Semantic Bridge Passages (Two-Column Book Mode)
-    assert "Semantic Bridge Passages" in output
+    assert "High-Similarity Passages" in output
     assert "2-column book mode" in output
     assert "│" in output
     assert "School #02 (Inside Core)" in output
@@ -340,8 +339,6 @@ def test_related_command_with_school_focus(school_test_db, monkeypatch):
     assert not emoji_pattern.findall(output)
 
 
-# Pre-existing failure on HEAD (7fc8bd8): community_service.get_related_schools has ambiguous SQL column `author`.
-@pytest.mark.xfail(strict=True, reason="Pre-existing failure on HEAD (7fc8bd8): ambiguous column name: author in community_service.py:645")
 def test_related_school_subcommand_syntax(school_test_db, monkeypatch):
     """Verify \\related school 2 executes school dialectic relations without requiring focus first."""
     monkeypatch.setattr(

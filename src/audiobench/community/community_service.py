@@ -644,7 +644,7 @@ def get_related_schools(conn: Any, community_id: int, limit: int = 5) -> List[Di
         # Find the top contributing author for this cross-school bundle.
         cur.execute(
             """
-            SELECT COALESCE(w1.author, w2.author, 'Unknown') as author, COUNT(*) as cnt
+            SELECT COALESCE(w1.author, w2.author, 'Unknown') as top_author, COUNT(*) as cnt
             FROM expression_relations er
             JOIN expressions e1 ON er.from_expression_id = e1.id
             JOIN expressions e2 ON er.to_expression_id = e2.id
@@ -653,7 +653,7 @@ def get_related_schools(conn: Any, community_id: int, limit: int = 5) -> List[Di
             WHERE ((e1.community_id = ? AND e2.community_id = ?) OR (e2.community_id = ? AND e1.community_id = ?))
               AND er.relation_type = 'semantic'
               AND er.weight >= 0.78
-            GROUP BY author
+            GROUP BY top_author
             ORDER BY cnt DESC
             LIMIT 1
             """,

@@ -21,10 +21,9 @@ def make_query_result(query="test", sources=1):
 
 @pytest.fixture
 def mock_llm(monkeypatch):
-    from audiobench.chat.providers.ollama_provider import OllamaClient
-    mock = MagicMock(spec=OllamaClient)
-    mock.stream.return_value = [{"content": "expanded synthesis chunk"}]
-    monkeypatch.setattr("audiobench.chat.providers.ollama_provider.OllamaClient", lambda *args, **kwargs: mock)
+    mock = MagicMock()
+    mock.stream.return_value = ["expanded synthesis chunk"]
+    monkeypatch.setattr("audiobench.chat.providers.router.router_for_settings", lambda *args, **kwargs: mock)
     return mock
 
 @pytest.fixture
@@ -34,8 +33,6 @@ def mock_engine(monkeypatch):
     monkeypatch.setattr("audiobench.cli.commands.memory_cmd.ResearchEngine", lambda *args, **kwargs: mock)
     return mock
 
-# Pre-existing failure on HEAD (7fc8bd8): memory_cmd._stream_expanded_synthesis references undefined `state`.
-@pytest.mark.xfail(strict=True, reason="Pre-existing failure on HEAD (7fc8bd8): NameError in memory_cmd.py:2139")
 def test_expand_uses_same_fragments_not_new_search(mock_llm, mock_engine):
     from audiobench.cli.commands.memory_cmd import _stream_expanded_synthesis
     result = make_query_result(sources=5)
@@ -46,14 +43,12 @@ def test_expand_uses_same_fragments_not_new_search(mock_llm, mock_engine):
     for src in result.sources:
         assert src.text[:30] in call_args
 
-@pytest.mark.xfail(strict=True, reason="Pre-existing failure on HEAD (7fc8bd8): NameError in memory_cmd.py:2139")
 def test_expand_prompt_requests_timestamps(mock_llm):
     from audiobench.cli.commands.memory_cmd import _stream_expanded_synthesis
     _stream_expanded_synthesis(make_query_result(sources=3))
     prompt = mock_llm.stream.call_args[1]["prompt"]
     assert "timestamp" in prompt.lower() or "time" in prompt.lower()
 
-@pytest.mark.xfail(strict=True, reason="Pre-existing failure on HEAD (7fc8bd8): NameError in memory_cmd.py:2139")
 def test_expand_prompt_requests_open_question(mock_llm):
     from audiobench.cli.commands.memory_cmd import _stream_expanded_synthesis
     _stream_expanded_synthesis(make_query_result())
