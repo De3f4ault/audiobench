@@ -647,6 +647,11 @@ def run_import_flow(
                         session.flush()
                     work_id = work_record.id
 
+                if not file_hash or len(file_hash) != 64:
+                    from audiobench.transcribe.transcription_result import AudioMetadata
+
+                    file_hash = AudioMetadata.compute_file_hash(dest)
+
                 audio_record = AudioFileRecord(
                     file_path=str(dest),
                     file_name=dest.name,

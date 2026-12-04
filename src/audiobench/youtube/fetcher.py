@@ -164,7 +164,11 @@ def fetch_and_register(
     
     # 2. File Download (Non-transactional)
     file_path = download_audio(video_id, output_dir)
-    
+
+    from audiobench.transcribe.transcription_result import AudioMetadata
+
+    file_hash = AudioMetadata.compute_file_hash(file_path)
+
     # 3. Transactional Insert
     try:
         audio_record = AudioFileRecord(
@@ -172,6 +176,7 @@ def fetch_and_register(
             file_name=file_path.name,
             file_size_bytes=file_path.stat().st_size,
             format=file_path.suffix.lstrip("."),
+            file_hash=file_hash,
             duration_seconds=meta.duration,
             youtube_video_id=video_id,
             youtube_channel_id=channel_id,  # enables per-channel library counting

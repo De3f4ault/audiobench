@@ -336,7 +336,7 @@ class TestRepositoryImportToLibrary:
 
         library_dir = get_settings().data_dir / "library"
         library_dir.mkdir(parents=True, exist_ok=True)
-        prefix = hashlib.md5(str(src.absolute()).encode()).hexdigest()[:8]
+        prefix = hashlib.sha256(payload).hexdigest()[:8]
         target_path = library_dir / f"{prefix}_{src.name}"
         target_path.write_bytes(b"TRUNC")  # Prior failed/partial import (D4)
 
@@ -443,7 +443,7 @@ class TestRepositoryImportToLibrary:
 
         library_dir = get_settings().data_dir / "library"
         library_dir.mkdir(parents=True, exist_ok=True)
-        prefix = hashlib.md5(str(src.absolute()).encode()).hexdigest()[:8]
+        prefix = hashlib.sha256(b"Z" * 4096).hexdigest()[:8]
         target_path = library_dir / f"{prefix}_{src.name}"
         target_path.write_bytes(b"GOOD_EXISTING_BYTES")
 
@@ -665,4 +665,220 @@ class TestBackgroundImporterPathA:
         from audiobench.storage.importer import BackgroundImporter
 
         assert not hasattr(BackgroundImporter, "_copy_file_streaming")
+
+
+class TestWave3DedupeAndNaming:
+    """Wave 3 tests for D1+D3 full SHA-256 dedupe, D2 non-NULL hashes, and D13 naming."""
+
+    @pytest.fixture
+    def isolated_env(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
+        from audiobench.core.db_engine import init_db
+        from audiobench.storage.importer import BackgroundImporter
+
+        data_dir = tmp_path / "data"
+        data_dir.mkdir(parents=True, exist_ok=True)
+        monkeypatch.setenv("AUDIOBENCH_DATA_DIR", str(data_dir))
+        invalidate_settings_cache()
+        init_db()
+        try:
+            yield data_dir, BackgroundImporter(max_workers=2), TranscriptionRepository()
+        finally:
+            invalidate_settings_cache()
+
+    def test_cross_path_dedupe_path_a_then_path_b(self, tmp_path: Path, isolated_env):
+        from audiobench.core.db_session import get_session
+        from audiobench.storage.models import AudioFileRecord
+
+        data_dir, importer, repo = isolated_env
+        library_dir = data_dir / "library"
+
+        payload = b"identical-audiobook-bytes-" * 200
+        src_a = tmp_path / "dir_a" / "book.mp3"
+        src_a.parent.mkdir()
+        src_a.write_bytes(payload)
+
+        src_b = tmp_path / "dir_b" / "book_copy.mp3"
+        src_b.parent.mkdir()
+        src_b.write_bytes(payload)
+        expected_sha = hashlib.sha256(payload).hexdigest()
+
+        # 1. Import via Path A and register AudioFileRecord as import_cmd.py does
+        results = importer.run_import_jobs([{"file": src_a, "engine": "whisper"}])
+        assert len(results) == 1
+        res_a = results[0]
+        assert len(res_a["file_hash"]) == 64
+        assert res_a["file_hash"] == expected_sha
+
+        with get_session() as session:
+            rec = AudioFileRecord(
+                file_path=str(res_a["destination"]),
+                file_name=res_a["destination"].name,
+                file_size_bytes=res_a["destination"].stat().st_size,
+                format="mp3",
+                file_hash=res_a["file_hash"],
+            )
+            session.add(rec)
+            session.commit()
+            rec_id = rec.id
+
+        # 2. Import identical content via Path B (get_or_create_file)
+        returned_id = repo.get_or_create_file(str(src_b))
+        assert returned_id == rec_id
+
+        with get_session() as session:
+            rows = session.query(AudioFileRecord).filter_by(file_hash=expected_sha).all()
+            assert len(rows) == 1
+            assert rows[0].file_hash == expected_sha
+        assert len(list(library_dir.iterdir())) == 1
+
+    def test_d3_identical_first_1mib_different_tail_not_deduplicated(
+        self, tmp_path: Path, isolated_env
+    ):
+        from audiobench.core.db_session import get_session
+        from audiobench.storage.models import AudioFileRecord
+
+        data_dir, importer, _repo = isolated_env
+        library_dir = data_dir / "library"
+        prefix = b"X" * (1024 * 1024)
+
+        file_a = tmp_path / "tail_a.mp3"
+        file_a.write_bytes(prefix + b"A" * 64)
+        file_b = tmp_path / "tail_b.mp3"
+        file_b.write_bytes(prefix + b"B" * 64)
+
+        res_a = importer._process_single_import({"file": file_a, "engine": "whisper"})
+        assert res_a is not None and res_a["is_duplicate"] is False
+        with get_session() as session:
+            session.add(
+                AudioFileRecord(
+                    file_path=str(res_a["destination"]),
+                    file_name=res_a["destination"].name,
+                    file_size_bytes=res_a["destination"].stat().st_size,
+                    format="mp3",
+                    file_hash=res_a["file_hash"],
+                )
+            )
+            session.commit()
+
+        res_b = importer._process_single_import({"file": file_b, "engine": "whisper"})
+        assert res_b is not None
+        assert res_b["is_duplicate"] is False
+        assert res_b["file_hash"] != res_a["file_hash"]
+        assert len(res_b["file_hash"]) == 64
+        assert len(list(library_dir.iterdir())) == 2
+
+    def test_d13_naming_scheme_path_a_and_path_b(self, tmp_path: Path, isolated_env):
+        data_dir, importer, repo = isolated_env
+        library_dir = data_dir / "library"
+
+        payload_a = b"path-a-naming-content-" * 50
+        src_a = tmp_path / "track_a.mp3"
+        src_a.write_bytes(payload_a)
+        sha_a = hashlib.sha256(payload_a).hexdigest()
+
+        payload_b = b"path-b-naming-content-" * 50
+        src_b = tmp_path / "track_b.mp3"
+        src_b.write_bytes(payload_b)
+        sha_b = hashlib.sha256(payload_b).hexdigest()
+
+        res_a = importer._process_single_import({"file": src_a, "engine": "whisper"})
+        assert res_a is not None
+        assert res_a["destination"] == library_dir / f"{sha_a[:8]}_track_a.mp3"
+        assert res_a["destination"].exists()
+
+        dst_b = Path(repo._import_to_library(str(src_b)))
+        assert dst_b == library_dir / f"{sha_b[:8]}_track_b.mp3"
+        assert dst_b.exists()
+
+    def test_d2_get_or_create_file_populates_sha256_not_null(self, tmp_path: Path, isolated_env):
+        from audiobench.core.db_session import get_session
+        from audiobench.storage.models import AudioFileRecord
+
+        _data_dir, _importer, repo = isolated_env
+        payload = b"non-null-hash-payload-" * 50
+        src = tmp_path / "voice_note.wav"
+        src.write_bytes(payload)
+        expected_sha = hashlib.sha256(payload).hexdigest()
+
+        file_id = repo.get_or_create_file(str(src))
+        with get_session() as session:
+            rec = session.get(AudioFileRecord, file_id)
+            assert rec is not None
+            assert rec.file_hash == expected_sha
+            assert len(rec.file_hash) == 64
+
+    def test_d2_youtube_fetcher_populates_sha256_not_null(
+        self, tmp_path: Path, isolated_env, monkeypatch: pytest.MonkeyPatch
+    ):
+        from unittest.mock import MagicMock, patch
+        from audiobench.core.db_session import get_session
+        from audiobench.storage.models import UnifiedJob
+        from audiobench.youtube import fetcher
+
+        data_dir, _importer, _repo = isolated_env
+        yt_dir = data_dir / "library" / "youtube"
+        yt_dir.mkdir(parents=True, exist_ok=True)
+        yt_file = yt_dir / "dQw4w9WgXcQ.m4a"
+        payload = b"youtube-audio-bytes-" * 100
+        yt_file.write_bytes(payload)
+        expected_sha = hashlib.sha256(payload).hexdigest()
+
+        mock_meta = MagicMock(duration=123.0)
+        with get_session() as session:
+            monkeypatch.setattr(fetcher, "get_video_metadata", lambda _vid: mock_meta)
+            monkeypatch.setattr(fetcher, "download_audio", lambda _vid, _out: yt_file)
+            with patch("audiobench.jobs.scheduler.enqueue", return_value=1), \
+                 patch("audiobench.jobs.scheduler.ensure_worker"):
+                session.get = MagicMock(return_value=MagicMock(spec=UnifiedJob))
+                audio_rec, _job = fetcher.fetch_and_register("dQw4w9WgXcQ", session)
+                assert audio_rec is not None
+                assert audio_rec.file_hash == expected_sha
+                assert len(audio_rec.file_hash) == 64
+
+    def test_d13_collision_loop_triggers_only_on_prefix_collision(
+        self, tmp_path: Path, isolated_env
+    ):
+        data_dir, importer, _repo = isolated_env
+        library_dir = data_dir / "library"
+
+        payload = b"distinct-content-with-prefix-clash-" * 20
+        src = tmp_path / "clash.mp3"
+        src.write_bytes(payload)
+        sha = hashlib.sha256(payload).hexdigest()
+
+        # Pre-seed an unrelated file with a different content at the same <sha[:8]>_clash.mp3
+        library_dir.mkdir(parents=True, exist_ok=True)
+        pre_existing = library_dir / f"{sha[:8]}_clash.mp3"
+        pre_existing.write_bytes(b"unrelated-different-bytes")
+
+        res = importer._process_single_import({"file": src, "engine": "whisper"})
+        assert res is not None
+        assert res["destination"] == library_dir / f"{sha[:8]}_clash_1.mp3"
+        assert pre_existing.read_bytes() == b"unrelated-different-bytes"
+        assert res["destination"].read_bytes() == payload
+
+    def test_d2_save_voice_chat_session_populates_sha256_not_null(
+        self, tmp_path: Path, isolated_env
+    ):
+        from audiobench.core.db_session import get_session
+        from audiobench.storage.models import AudioFileRecord
+
+        _data_dir, _importer, repo = isolated_env
+        wav = tmp_path / "voice_chat_42_20261203.wav"
+        payload = b"RIFF-voice-chat-audio-" * 50
+        wav.write_bytes(payload)
+        expected_sha = hashlib.sha256(payload).hexdigest()
+
+        audio_fid, _tx_id, _seg_ids = repo.save_voice_chat_session(
+            conversation_id=42,
+            audio_file_path=str(wav),
+            turns=[{"text": "Hello world"}],
+            duration_seconds=1.5,
+        )
+        assert audio_fid is not None
+        with get_session() as session:
+            rec = session.get(AudioFileRecord, audio_fid)
+            assert rec is not None
+            assert rec.file_hash == expected_sha
+            assert len(rec.file_hash) == 64
 

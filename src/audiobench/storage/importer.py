@@ -37,22 +37,13 @@ class BackgroundImporter:
         """Process a single file import (runs in thread pool)."""
         source_path: Path = allocation["file"]
         engine: str = allocation["engine"]
-        # Generate True Fast Content Hash
-        import hashlib
-
         from audiobench.core.db_session import get_session
         from audiobench.storage.models import AudioFileRecord
+        from audiobench.transcribe.transcription_result import AudioMetadata
 
-        def compute_fast_hash(fp: Path) -> str:
-            hasher = hashlib.md5()
-            hasher.update(str(fp.stat().st_size).encode())
-            with open(fp, "rb") as f:
-                hasher.update(f.read(1024 * 1024))
-            return hasher.hexdigest()
+        file_hash = AudioMetadata.compute_file_hash(source_path)
 
-        file_hash = compute_fast_hash(source_path)
-
-        # Deduplication Check
+        # Deduplication Check (canonical 64-char SHA-256)
         with get_session() as session:
             existing = session.query(AudioFileRecord).filter_by(file_hash=file_hash).first()
             if existing:
@@ -76,13 +67,14 @@ class BackgroundImporter:
 
         reserved_name: str | None = None
 
-        def _reserve_unique_name(_sha256: str) -> str:
+        def _resolve_dest_name(sha256: str) -> str:
             nonlocal reserved_name
             with self._lock:
-                candidate = source_path.name
+                prefix = sha256[:8]
+                candidate = f"{prefix}_{source_path.name}"
                 counter = 1
                 while (self.library_dir / candidate).exists() or candidate in self._reserved_names:
-                    candidate = f"{source_path.stem}_{counter}{source_path.suffix}"
+                    candidate = f"{prefix}_{source_path.stem}_{counter}{source_path.suffix}"
                     counter += 1
                 self._reserved_names.add(candidate)
                 reserved_name = candidate
@@ -93,7 +85,8 @@ class BackgroundImporter:
             copy_result = writer.write_atomic(
                 source_path,
                 self.library_dir,
-                _reserve_unique_name,
+                _resolve_dest_name,
+                expected_sha256=file_hash,
             )
         finally:
             if reserved_name is not None:

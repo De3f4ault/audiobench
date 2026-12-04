@@ -45,7 +45,6 @@ class TranscriptionRepository:
         the library copy and all sidecars succeed; on any error, moved sidecars
         are rolled back and the exception is re-raised.
         """
-        import hashlib
         import shutil
         from pathlib import Path
 
@@ -64,15 +63,16 @@ class TranscriptionRepository:
         if orig.resolve().is_relative_to(library_dir.resolve()):
             return str(orig)
 
-        file_id_hash = hashlib.md5(str(orig).encode()).hexdigest()[:8]
-        target_name = f"{file_id_hash}_{orig.name}"
-        target_path = library_dir / target_name
-
         moved_pairs: list[tuple[Path, Path]] = []  # (dest, src) for rollback
         writer = LibraryFileWriter()
 
         try:
-            writer.write_atomic(orig, library_dir, target_name)
+            copy_result = writer.write_atomic(
+                orig,
+                library_dir,
+                lambda sha256: f"{sha256[:8]}_{orig.name}",
+            )
+            target_path = copy_result.destination
 
             # Move/copy sidecars alongside the audio file
             for ext in (".cue", ".srt", ".vtt", ".json"):
@@ -763,19 +763,29 @@ class TranscriptionRepository:
         with get_session() as session:
             audio_file_id = None
             if audio_file_path and Path(audio_file_path).exists():
+                from audiobench.transcribe.transcription_result import AudioMetadata
+
                 p = Path(audio_file_path)
-                audio_rec = AudioFileRecord(
-                    file_path=str(p.resolve()),
-                    file_name=p.name,
-                    file_size_bytes=p.stat().st_size,
-                    format=p.suffix.lstrip(".").lower() or "wav",
-                    duration_seconds=duration_seconds,
-                    sample_rate=16000,
-                    channels=1,
+                file_hash = AudioMetadata.compute_file_hash(p)
+                existing_rec = (
+                    session.query(AudioFileRecord).filter_by(file_hash=file_hash).first()
                 )
-                session.add(audio_rec)
-                session.flush()
-                audio_file_id = audio_rec.id
+                if existing_rec:
+                    audio_file_id = existing_rec.id
+                else:
+                    audio_rec = AudioFileRecord(
+                        file_path=str(p.resolve()),
+                        file_name=p.name,
+                        file_size_bytes=p.stat().st_size,
+                        format=p.suffix.lstrip(".").lower() or "wav",
+                        file_hash=file_hash,
+                        duration_seconds=duration_seconds,
+                        sample_rate=16000,
+                        channels=1,
+                    )
+                    session.add(audio_rec)
+                    session.flush()
+                    audio_file_id = audio_rec.id
 
             full_text = "\n".join(t.get("text", "").strip() for t in turns if t.get("text"))
             word_count = len(full_text.split())
@@ -1003,15 +1013,36 @@ class TranscriptionRepository:
         import os
         from pathlib import Path
 
-        # Import to library first
+        from audiobench.transcribe.transcription_result import AudioMetadata
+
+        src_path = Path(file_path)
+        file_hash: str | None = None
+        if src_path.exists() and src_path.is_file():
+            file_hash = AudioMetadata.compute_file_hash(src_path)
+            with get_session() as session:
+                existing_by_hash = (
+                    session.query(AudioFileRecord).filter_by(file_hash=file_hash).first()
+                )
+                if existing_by_hash:
+                    return existing_by_hash.id
+
+        # Import to library first (raises LibraryWriteError if source is missing)
         abs_path = self._import_to_library(file_path)
+        if file_hash is None:
+            file_hash = AudioMetadata.compute_file_hash(abs_path)
 
         with get_session() as session:
-            rec = session.query(AudioFileRecord).filter_by(file_path=abs_path).first()
+            rec = (
+                session.query(AudioFileRecord)
+                .filter(
+                    (AudioFileRecord.file_path == abs_path)
+                    | (AudioFileRecord.file_hash == file_hash)
+                )
+                .first()
+            )
             if rec:
                 return rec.id
 
-            # Create a stub record. It will be filled in properly when transcribed.
             path_obj = Path(abs_path)
             file_size = os.path.getsize(abs_path) if path_obj.exists() else 0
 
@@ -1020,6 +1051,7 @@ class TranscriptionRepository:
                 file_name=path_obj.name,
                 file_size_bytes=file_size,
                 format=path_obj.suffix.lstrip("."),
+                file_hash=file_hash,
             )
             session.add(new_rec)
             session.commit()
