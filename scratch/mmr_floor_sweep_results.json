@@ -1,0 +1,1413 @@
+{
+  "Antifragile Core": {
+    "0.0": {
+      "count": 6,
+      "distinct_authors": 2,
+      "distinct_works": 4,
+      "eff_rels": [
+        0.768,
+        0.667,
+        0.667,
+        0.632,
+        0.705,
+        0.652
+      ],
+      "fragments": [
+        {
+          "author": "Nassim Nicholas Taleb",
+          "work": "Antifragile",
+          "eff_rel": 0.768,
+          "q_sim": 0.768,
+          "mode": "ANN"
+        },
+        {
+          "author": "Nassim Nicholas Taleb",
+          "work": "Nassim Nicholas Taleb on Skin in the Game",
+          "eff_rel": 0.667,
+          "q_sim": 0.59,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "Nassim Nicholas Taleb",
+          "work": "The Black Swan, Second Edition: The Impact of the Highly Improbable: With a new section: \"On Robustness and Fragility\": Incerto, Book 2",
+          "eff_rel": 0.667,
+          "q_sim": 0.585,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "Marcus Aurelius, Diskin Clay, Martin Hammond",
+          "work": "Meditations: Penguin Classics",
+          "eff_rel": 0.632,
+          "q_sim": 0.533,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "Nassim Nicholas Taleb",
+          "work": "Nassim Nicholas Taleb on Skin in the Game",
+          "eff_rel": 0.705,
+          "q_sim": 0.628,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "Nassim Nicholas Taleb",
+          "work": "Nassim Nicholas Taleb on Skin in the Game",
+          "eff_rel": 0.652,
+          "q_sim": 0.652,
+          "mode": "ANN"
+        }
+      ]
+    },
+    "0.65": {
+      "count": 6,
+      "distinct_authors": 1,
+      "distinct_works": 3,
+      "eff_rels": [
+        0.768,
+        0.667,
+        0.667,
+        0.705,
+        0.652,
+        0.687
+      ],
+      "fragments": [
+        {
+          "author": "Nassim Nicholas Taleb",
+          "work": "Antifragile",
+          "eff_rel": 0.768,
+          "q_sim": 0.768,
+          "mode": "ANN"
+        },
+        {
+          "author": "Nassim Nicholas Taleb",
+          "work": "Nassim Nicholas Taleb on Skin in the Game",
+          "eff_rel": 0.667,
+          "q_sim": 0.59,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "Nassim Nicholas Taleb",
+          "work": "The Black Swan, Second Edition: The Impact of the Highly Improbable: With a new section: \"On Robustness and Fragility\": Incerto, Book 2",
+          "eff_rel": 0.667,
+          "q_sim": 0.585,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "Nassim Nicholas Taleb",
+          "work": "Nassim Nicholas Taleb on Skin in the Game",
+          "eff_rel": 0.705,
+          "q_sim": 0.628,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "Nassim Nicholas Taleb",
+          "work": "Nassim Nicholas Taleb on Skin in the Game",
+          "eff_rel": 0.652,
+          "q_sim": 0.652,
+          "mode": "ANN"
+        },
+        {
+          "author": "Nassim Nicholas Taleb",
+          "work": "Antifragile",
+          "eff_rel": 0.687,
+          "q_sim": 0.687,
+          "mode": "ANN"
+        }
+      ]
+    },
+    "0.68": {
+      "count": 6,
+      "distinct_authors": 1,
+      "distinct_works": 2,
+      "eff_rels": [
+        0.768,
+        0.697,
+        0.705,
+        0.687,
+        0.764,
+        0.737
+      ],
+      "fragments": [
+        {
+          "author": "Nassim Nicholas Taleb",
+          "work": "Antifragile",
+          "eff_rel": 0.768,
+          "q_sim": 0.768,
+          "mode": "ANN"
+        },
+        {
+          "author": "Nassim Nicholas Taleb",
+          "work": "Nassim Nicholas Taleb on Skin in the Game",
+          "eff_rel": 0.697,
+          "q_sim": 0.632,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "Nassim Nicholas Taleb",
+          "work": "Nassim Nicholas Taleb on Skin in the Game",
+          "eff_rel": 0.705,
+          "q_sim": 0.628,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "Nassim Nicholas Taleb",
+          "work": "Antifragile",
+          "eff_rel": 0.687,
+          "q_sim": 0.687,
+          "mode": "ANN"
+        },
+        {
+          "author": "Nassim Nicholas Taleb",
+          "work": "Antifragile",
+          "eff_rel": 0.764,
+          "q_sim": 0.764,
+          "mode": "ANN"
+        },
+        {
+          "author": "Nassim Nicholas Taleb",
+          "work": "Antifragile",
+          "eff_rel": 0.737,
+          "q_sim": 0.737,
+          "mode": "ANN"
+        }
+      ]
+    },
+    "0.7": {
+      "count": 6,
+      "distinct_authors": 1,
+      "distinct_works": 2,
+      "eff_rels": [
+        0.768,
+        0.705,
+        0.764,
+        0.737,
+        0.72,
+        0.729
+      ],
+      "fragments": [
+        {
+          "author": "Nassim Nicholas Taleb",
+          "work": "Antifragile",
+          "eff_rel": 0.768,
+          "q_sim": 0.768,
+          "mode": "ANN"
+        },
+        {
+          "author": "Nassim Nicholas Taleb",
+          "work": "Nassim Nicholas Taleb on Skin in the Game",
+          "eff_rel": 0.705,
+          "q_sim": 0.628,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "Nassim Nicholas Taleb",
+          "work": "Antifragile",
+          "eff_rel": 0.764,
+          "q_sim": 0.764,
+          "mode": "ANN"
+        },
+        {
+          "author": "Nassim Nicholas Taleb",
+          "work": "Antifragile",
+          "eff_rel": 0.737,
+          "q_sim": 0.737,
+          "mode": "ANN"
+        },
+        {
+          "author": "Nassim Nicholas Taleb",
+          "work": "Antifragile",
+          "eff_rel": 0.72,
+          "q_sim": 0.72,
+          "mode": "ANN"
+        },
+        {
+          "author": "Nassim Nicholas Taleb",
+          "work": "Antifragile",
+          "eff_rel": 0.729,
+          "q_sim": 0.729,
+          "mode": "ANN"
+        }
+      ]
+    },
+    "0.72": {
+      "count": 6,
+      "distinct_authors": 1,
+      "distinct_works": 1,
+      "eff_rels": [
+        0.768,
+        0.764,
+        0.737,
+        0.729,
+        0.736,
+        0.722
+      ],
+      "fragments": [
+        {
+          "author": "Nassim Nicholas Taleb",
+          "work": "Antifragile",
+          "eff_rel": 0.768,
+          "q_sim": 0.768,
+          "mode": "ANN"
+        },
+        {
+          "author": "Nassim Nicholas Taleb",
+          "work": "Antifragile",
+          "eff_rel": 0.764,
+          "q_sim": 0.764,
+          "mode": "ANN"
+        },
+        {
+          "author": "Nassim Nicholas Taleb",
+          "work": "Antifragile",
+          "eff_rel": 0.737,
+          "q_sim": 0.737,
+          "mode": "ANN"
+        },
+        {
+          "author": "Nassim Nicholas Taleb",
+          "work": "Antifragile",
+          "eff_rel": 0.729,
+          "q_sim": 0.729,
+          "mode": "ANN"
+        },
+        {
+          "author": "Nassim Nicholas Taleb",
+          "work": "Antifragile",
+          "eff_rel": 0.736,
+          "q_sim": 0.736,
+          "mode": "ANN"
+        },
+        {
+          "author": "Nassim Nicholas Taleb",
+          "work": "Antifragile",
+          "eff_rel": 0.722,
+          "q_sim": 0.722,
+          "mode": "ANN"
+        }
+      ]
+    }
+  },
+  "Munger Mental Models": {
+    "0.0": {
+      "count": 6,
+      "distinct_authors": 2,
+      "distinct_works": 2,
+      "eff_rels": [
+        0.767,
+        0.75,
+        0.705,
+        0.714,
+        0.754,
+        0.71
+      ],
+      "fragments": [
+        {
+          "author": "Charles T. Munger",
+          "work": "Poor Charlie\u2019s Almanack: The Essential Wit and Wisdom of Charles T. Munger",
+          "eff_rel": 0.767,
+          "q_sim": 0.767,
+          "mode": "ANN"
+        },
+        {
+          "author": "Robert Hagstrom",
+          "work": "The Warren Buffett Way (3rd Edition)",
+          "eff_rel": 0.75,
+          "q_sim": 0.75,
+          "mode": "ANN"
+        },
+        {
+          "author": "Charles T. Munger",
+          "work": "Poor Charlie\u2019s Almanack: The Essential Wit and Wisdom of Charles T. Munger",
+          "eff_rel": 0.705,
+          "q_sim": 0.705,
+          "mode": "ANN"
+        },
+        {
+          "author": "Charles T. Munger",
+          "work": "Poor Charlie\u2019s Almanack: The Essential Wit and Wisdom of Charles T. Munger",
+          "eff_rel": 0.714,
+          "q_sim": 0.714,
+          "mode": "ANN"
+        },
+        {
+          "author": "Charles T. Munger",
+          "work": "Poor Charlie\u2019s Almanack: The Essential Wit and Wisdom of Charles T. Munger",
+          "eff_rel": 0.754,
+          "q_sim": 0.754,
+          "mode": "ANN"
+        },
+        {
+          "author": "Charles T. Munger",
+          "work": "Poor Charlie\u2019s Almanack: The Essential Wit and Wisdom of Charles T. Munger",
+          "eff_rel": 0.71,
+          "q_sim": 0.71,
+          "mode": "ANN"
+        }
+      ]
+    },
+    "0.65": {
+      "count": 6,
+      "distinct_authors": 2,
+      "distinct_works": 2,
+      "eff_rels": [
+        0.767,
+        0.75,
+        0.705,
+        0.714,
+        0.754,
+        0.71
+      ],
+      "fragments": [
+        {
+          "author": "Charles T. Munger",
+          "work": "Poor Charlie\u2019s Almanack: The Essential Wit and Wisdom of Charles T. Munger",
+          "eff_rel": 0.767,
+          "q_sim": 0.767,
+          "mode": "ANN"
+        },
+        {
+          "author": "Robert Hagstrom",
+          "work": "The Warren Buffett Way (3rd Edition)",
+          "eff_rel": 0.75,
+          "q_sim": 0.75,
+          "mode": "ANN"
+        },
+        {
+          "author": "Charles T. Munger",
+          "work": "Poor Charlie\u2019s Almanack: The Essential Wit and Wisdom of Charles T. Munger",
+          "eff_rel": 0.705,
+          "q_sim": 0.705,
+          "mode": "ANN"
+        },
+        {
+          "author": "Charles T. Munger",
+          "work": "Poor Charlie\u2019s Almanack: The Essential Wit and Wisdom of Charles T. Munger",
+          "eff_rel": 0.714,
+          "q_sim": 0.714,
+          "mode": "ANN"
+        },
+        {
+          "author": "Charles T. Munger",
+          "work": "Poor Charlie\u2019s Almanack: The Essential Wit and Wisdom of Charles T. Munger",
+          "eff_rel": 0.754,
+          "q_sim": 0.754,
+          "mode": "ANN"
+        },
+        {
+          "author": "Charles T. Munger",
+          "work": "Poor Charlie\u2019s Almanack: The Essential Wit and Wisdom of Charles T. Munger",
+          "eff_rel": 0.71,
+          "q_sim": 0.71,
+          "mode": "ANN"
+        }
+      ]
+    },
+    "0.68": {
+      "count": 6,
+      "distinct_authors": 2,
+      "distinct_works": 2,
+      "eff_rels": [
+        0.767,
+        0.75,
+        0.705,
+        0.714,
+        0.754,
+        0.71
+      ],
+      "fragments": [
+        {
+          "author": "Charles T. Munger",
+          "work": "Poor Charlie\u2019s Almanack: The Essential Wit and Wisdom of Charles T. Munger",
+          "eff_rel": 0.767,
+          "q_sim": 0.767,
+          "mode": "ANN"
+        },
+        {
+          "author": "Robert Hagstrom",
+          "work": "The Warren Buffett Way (3rd Edition)",
+          "eff_rel": 0.75,
+          "q_sim": 0.75,
+          "mode": "ANN"
+        },
+        {
+          "author": "Charles T. Munger",
+          "work": "Poor Charlie\u2019s Almanack: The Essential Wit and Wisdom of Charles T. Munger",
+          "eff_rel": 0.705,
+          "q_sim": 0.705,
+          "mode": "ANN"
+        },
+        {
+          "author": "Charles T. Munger",
+          "work": "Poor Charlie\u2019s Almanack: The Essential Wit and Wisdom of Charles T. Munger",
+          "eff_rel": 0.714,
+          "q_sim": 0.714,
+          "mode": "ANN"
+        },
+        {
+          "author": "Charles T. Munger",
+          "work": "Poor Charlie\u2019s Almanack: The Essential Wit and Wisdom of Charles T. Munger",
+          "eff_rel": 0.754,
+          "q_sim": 0.754,
+          "mode": "ANN"
+        },
+        {
+          "author": "Charles T. Munger",
+          "work": "Poor Charlie\u2019s Almanack: The Essential Wit and Wisdom of Charles T. Munger",
+          "eff_rel": 0.71,
+          "q_sim": 0.71,
+          "mode": "ANN"
+        }
+      ]
+    },
+    "0.7": {
+      "count": 6,
+      "distinct_authors": 2,
+      "distinct_works": 2,
+      "eff_rels": [
+        0.767,
+        0.75,
+        0.705,
+        0.714,
+        0.754,
+        0.71
+      ],
+      "fragments": [
+        {
+          "author": "Charles T. Munger",
+          "work": "Poor Charlie\u2019s Almanack: The Essential Wit and Wisdom of Charles T. Munger",
+          "eff_rel": 0.767,
+          "q_sim": 0.767,
+          "mode": "ANN"
+        },
+        {
+          "author": "Robert Hagstrom",
+          "work": "The Warren Buffett Way (3rd Edition)",
+          "eff_rel": 0.75,
+          "q_sim": 0.75,
+          "mode": "ANN"
+        },
+        {
+          "author": "Charles T. Munger",
+          "work": "Poor Charlie\u2019s Almanack: The Essential Wit and Wisdom of Charles T. Munger",
+          "eff_rel": 0.705,
+          "q_sim": 0.705,
+          "mode": "ANN"
+        },
+        {
+          "author": "Charles T. Munger",
+          "work": "Poor Charlie\u2019s Almanack: The Essential Wit and Wisdom of Charles T. Munger",
+          "eff_rel": 0.714,
+          "q_sim": 0.714,
+          "mode": "ANN"
+        },
+        {
+          "author": "Charles T. Munger",
+          "work": "Poor Charlie\u2019s Almanack: The Essential Wit and Wisdom of Charles T. Munger",
+          "eff_rel": 0.754,
+          "q_sim": 0.754,
+          "mode": "ANN"
+        },
+        {
+          "author": "Charles T. Munger",
+          "work": "Poor Charlie\u2019s Almanack: The Essential Wit and Wisdom of Charles T. Munger",
+          "eff_rel": 0.71,
+          "q_sim": 0.71,
+          "mode": "ANN"
+        }
+      ]
+    },
+    "0.72": {
+      "count": 6,
+      "distinct_authors": 2,
+      "distinct_works": 2,
+      "eff_rels": [
+        0.767,
+        0.75,
+        0.754,
+        0.725,
+        0.737,
+        0.726
+      ],
+      "fragments": [
+        {
+          "author": "Charles T. Munger",
+          "work": "Poor Charlie\u2019s Almanack: The Essential Wit and Wisdom of Charles T. Munger",
+          "eff_rel": 0.767,
+          "q_sim": 0.767,
+          "mode": "ANN"
+        },
+        {
+          "author": "Robert Hagstrom",
+          "work": "The Warren Buffett Way (3rd Edition)",
+          "eff_rel": 0.75,
+          "q_sim": 0.75,
+          "mode": "ANN"
+        },
+        {
+          "author": "Charles T. Munger",
+          "work": "Poor Charlie\u2019s Almanack: The Essential Wit and Wisdom of Charles T. Munger",
+          "eff_rel": 0.754,
+          "q_sim": 0.754,
+          "mode": "ANN"
+        },
+        {
+          "author": "Charles T. Munger",
+          "work": "Poor Charlie\u2019s Almanack: The Essential Wit and Wisdom of Charles T. Munger",
+          "eff_rel": 0.725,
+          "q_sim": 0.725,
+          "mode": "ANN"
+        },
+        {
+          "author": "Charles T. Munger",
+          "work": "Poor Charlie\u2019s Almanack: The Essential Wit and Wisdom of Charles T. Munger",
+          "eff_rel": 0.737,
+          "q_sim": 0.737,
+          "mode": "ANN"
+        },
+        {
+          "author": "Charles T. Munger",
+          "work": "Poor Charlie\u2019s Almanack: The Essential Wit and Wisdom of Charles T. Munger",
+          "eff_rel": 0.726,
+          "q_sim": 0.726,
+          "mode": "ANN"
+        }
+      ]
+    }
+  },
+  "Cross-Domain Architecture": {
+    "0.0": {
+      "count": 6,
+      "distinct_authors": 3,
+      "distinct_works": 3,
+      "eff_rels": [
+        0.763,
+        0.7,
+        0.705,
+        0.739,
+        0.753,
+        0.733
+      ],
+      "fragments": [
+        {
+          "author": "Neal Ford, Mark Richards",
+          "work": "Fundamentals of Software Architecture (2nd Edition)",
+          "eff_rel": 0.763,
+          "q_sim": 0.686,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "Robert C. Martin",
+          "work": "Clean Architecture: A Craftsman's Guide to Software Structure and Design",
+          "eff_rel": 0.7,
+          "q_sim": 0.7,
+          "mode": "ANN"
+        },
+        {
+          "author": "David Thomas, Andrew Hunt",
+          "work": "The Pragmatic Programmer: 20th Anniversary Edition, 2nd Edition: Your Journey to Mastery",
+          "eff_rel": 0.705,
+          "q_sim": 0.705,
+          "mode": "ANN"
+        },
+        {
+          "author": "Neal Ford, Mark Richards",
+          "work": "Fundamentals of Software Architecture (2nd Edition)",
+          "eff_rel": 0.739,
+          "q_sim": 0.739,
+          "mode": "ANN"
+        },
+        {
+          "author": "Neal Ford, Mark Richards",
+          "work": "Fundamentals of Software Architecture (2nd Edition)",
+          "eff_rel": 0.753,
+          "q_sim": 0.676,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "Neal Ford, Mark Richards",
+          "work": "Fundamentals of Software Architecture (2nd Edition)",
+          "eff_rel": 0.733,
+          "q_sim": 0.733,
+          "mode": "ANN"
+        }
+      ]
+    },
+    "0.65": {
+      "count": 6,
+      "distinct_authors": 3,
+      "distinct_works": 3,
+      "eff_rels": [
+        0.763,
+        0.7,
+        0.705,
+        0.739,
+        0.753,
+        0.733
+      ],
+      "fragments": [
+        {
+          "author": "Neal Ford, Mark Richards",
+          "work": "Fundamentals of Software Architecture (2nd Edition)",
+          "eff_rel": 0.763,
+          "q_sim": 0.686,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "Robert C. Martin",
+          "work": "Clean Architecture: A Craftsman's Guide to Software Structure and Design",
+          "eff_rel": 0.7,
+          "q_sim": 0.7,
+          "mode": "ANN"
+        },
+        {
+          "author": "David Thomas, Andrew Hunt",
+          "work": "The Pragmatic Programmer: 20th Anniversary Edition, 2nd Edition: Your Journey to Mastery",
+          "eff_rel": 0.705,
+          "q_sim": 0.705,
+          "mode": "ANN"
+        },
+        {
+          "author": "Neal Ford, Mark Richards",
+          "work": "Fundamentals of Software Architecture (2nd Edition)",
+          "eff_rel": 0.739,
+          "q_sim": 0.739,
+          "mode": "ANN"
+        },
+        {
+          "author": "Neal Ford, Mark Richards",
+          "work": "Fundamentals of Software Architecture (2nd Edition)",
+          "eff_rel": 0.753,
+          "q_sim": 0.676,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "Neal Ford, Mark Richards",
+          "work": "Fundamentals of Software Architecture (2nd Edition)",
+          "eff_rel": 0.733,
+          "q_sim": 0.733,
+          "mode": "ANN"
+        }
+      ]
+    },
+    "0.68": {
+      "count": 6,
+      "distinct_authors": 3,
+      "distinct_works": 3,
+      "eff_rels": [
+        0.763,
+        0.7,
+        0.705,
+        0.739,
+        0.753,
+        0.733
+      ],
+      "fragments": [
+        {
+          "author": "Neal Ford, Mark Richards",
+          "work": "Fundamentals of Software Architecture (2nd Edition)",
+          "eff_rel": 0.763,
+          "q_sim": 0.686,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "Robert C. Martin",
+          "work": "Clean Architecture: A Craftsman's Guide to Software Structure and Design",
+          "eff_rel": 0.7,
+          "q_sim": 0.7,
+          "mode": "ANN"
+        },
+        {
+          "author": "David Thomas, Andrew Hunt",
+          "work": "The Pragmatic Programmer: 20th Anniversary Edition, 2nd Edition: Your Journey to Mastery",
+          "eff_rel": 0.705,
+          "q_sim": 0.705,
+          "mode": "ANN"
+        },
+        {
+          "author": "Neal Ford, Mark Richards",
+          "work": "Fundamentals of Software Architecture (2nd Edition)",
+          "eff_rel": 0.739,
+          "q_sim": 0.739,
+          "mode": "ANN"
+        },
+        {
+          "author": "Neal Ford, Mark Richards",
+          "work": "Fundamentals of Software Architecture (2nd Edition)",
+          "eff_rel": 0.753,
+          "q_sim": 0.676,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "Neal Ford, Mark Richards",
+          "work": "Fundamentals of Software Architecture (2nd Edition)",
+          "eff_rel": 0.733,
+          "q_sim": 0.733,
+          "mode": "ANN"
+        }
+      ]
+    },
+    "0.7": {
+      "count": 6,
+      "distinct_authors": 3,
+      "distinct_works": 3,
+      "eff_rels": [
+        0.763,
+        0.7,
+        0.705,
+        0.739,
+        0.753,
+        0.733
+      ],
+      "fragments": [
+        {
+          "author": "Neal Ford, Mark Richards",
+          "work": "Fundamentals of Software Architecture (2nd Edition)",
+          "eff_rel": 0.763,
+          "q_sim": 0.686,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "Robert C. Martin",
+          "work": "Clean Architecture: A Craftsman's Guide to Software Structure and Design",
+          "eff_rel": 0.7,
+          "q_sim": 0.7,
+          "mode": "ANN"
+        },
+        {
+          "author": "David Thomas, Andrew Hunt",
+          "work": "The Pragmatic Programmer: 20th Anniversary Edition, 2nd Edition: Your Journey to Mastery",
+          "eff_rel": 0.705,
+          "q_sim": 0.705,
+          "mode": "ANN"
+        },
+        {
+          "author": "Neal Ford, Mark Richards",
+          "work": "Fundamentals of Software Architecture (2nd Edition)",
+          "eff_rel": 0.739,
+          "q_sim": 0.739,
+          "mode": "ANN"
+        },
+        {
+          "author": "Neal Ford, Mark Richards",
+          "work": "Fundamentals of Software Architecture (2nd Edition)",
+          "eff_rel": 0.753,
+          "q_sim": 0.676,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "Neal Ford, Mark Richards",
+          "work": "Fundamentals of Software Architecture (2nd Edition)",
+          "eff_rel": 0.733,
+          "q_sim": 0.733,
+          "mode": "ANN"
+        }
+      ]
+    },
+    "0.72": {
+      "count": 6,
+      "distinct_authors": 2,
+      "distinct_works": 2,
+      "eff_rels": [
+        0.763,
+        0.75,
+        0.739,
+        0.752,
+        0.754,
+        0.733
+      ],
+      "fragments": [
+        {
+          "author": "Neal Ford, Mark Richards",
+          "work": "Fundamentals of Software Architecture (2nd Edition)",
+          "eff_rel": 0.763,
+          "q_sim": 0.686,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "Robert C. Martin",
+          "work": "Clean Architecture: A Craftsman's Guide to Software Structure and Design",
+          "eff_rel": 0.75,
+          "q_sim": 0.75,
+          "mode": "ANN"
+        },
+        {
+          "author": "Neal Ford, Mark Richards",
+          "work": "Fundamentals of Software Architecture (2nd Edition)",
+          "eff_rel": 0.739,
+          "q_sim": 0.739,
+          "mode": "ANN"
+        },
+        {
+          "author": "Neal Ford, Mark Richards",
+          "work": "Fundamentals of Software Architecture (2nd Edition)",
+          "eff_rel": 0.752,
+          "q_sim": 0.668,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "Neal Ford, Mark Richards",
+          "work": "Fundamentals of Software Architecture (2nd Edition)",
+          "eff_rel": 0.754,
+          "q_sim": 0.754,
+          "mode": "ANN"
+        },
+        {
+          "author": "Neal Ford, Mark Richards",
+          "work": "Fundamentals of Software Architecture (2nd Edition)",
+          "eff_rel": 0.733,
+          "q_sim": 0.733,
+          "mode": "ANN"
+        }
+      ]
+    }
+  },
+  "Guilt & Self-Deception": {
+    "0.0": {
+      "count": 6,
+      "distinct_authors": 6,
+      "distinct_works": 6,
+      "eff_rels": [
+        0.728,
+        0.689,
+        0.693,
+        0.681,
+        0.723,
+        0.682
+      ],
+      "fragments": [
+        {
+          "author": "Jiddu Krishnamurti",
+          "work": "Krishnamurti: Reflections on the Self",
+          "eff_rel": 0.728,
+          "q_sim": 0.728,
+          "mode": "ANN"
+        },
+        {
+          "author": "Robert Greene",
+          "work": "The Laws of Human Nature",
+          "eff_rel": 0.689,
+          "q_sim": 0.689,
+          "mode": "ANN"
+        },
+        {
+          "author": "Neil Strauss",
+          "work": "The Truth",
+          "eff_rel": 0.693,
+          "q_sim": 0.693,
+          "mode": "ANN"
+        },
+        {
+          "author": "Charles T. Munger",
+          "work": "Poor Charlie\u2019s Almanack: The Essential Wit and Wisdom of Charles T. Munger",
+          "eff_rel": 0.681,
+          "q_sim": 0.681,
+          "mode": "ANN"
+        },
+        {
+          "author": "Alan Watts",
+          "work": "Out of Your Mind",
+          "eff_rel": 0.723,
+          "q_sim": 0.723,
+          "mode": "ANN"
+        },
+        {
+          "author": "Fyodor Dostoyevsky",
+          "work": "Crime and Punishment",
+          "eff_rel": 0.682,
+          "q_sim": 0.682,
+          "mode": "ANN"
+        }
+      ]
+    },
+    "0.65": {
+      "count": 6,
+      "distinct_authors": 6,
+      "distinct_works": 6,
+      "eff_rels": [
+        0.728,
+        0.689,
+        0.693,
+        0.681,
+        0.723,
+        0.682
+      ],
+      "fragments": [
+        {
+          "author": "Jiddu Krishnamurti",
+          "work": "Krishnamurti: Reflections on the Self",
+          "eff_rel": 0.728,
+          "q_sim": 0.728,
+          "mode": "ANN"
+        },
+        {
+          "author": "Robert Greene",
+          "work": "The Laws of Human Nature",
+          "eff_rel": 0.689,
+          "q_sim": 0.689,
+          "mode": "ANN"
+        },
+        {
+          "author": "Neil Strauss",
+          "work": "The Truth",
+          "eff_rel": 0.693,
+          "q_sim": 0.693,
+          "mode": "ANN"
+        },
+        {
+          "author": "Charles T. Munger",
+          "work": "Poor Charlie\u2019s Almanack: The Essential Wit and Wisdom of Charles T. Munger",
+          "eff_rel": 0.681,
+          "q_sim": 0.681,
+          "mode": "ANN"
+        },
+        {
+          "author": "Alan Watts",
+          "work": "Out of Your Mind",
+          "eff_rel": 0.723,
+          "q_sim": 0.723,
+          "mode": "ANN"
+        },
+        {
+          "author": "Fyodor Dostoyevsky",
+          "work": "Crime and Punishment",
+          "eff_rel": 0.682,
+          "q_sim": 0.682,
+          "mode": "ANN"
+        }
+      ]
+    },
+    "0.68": {
+      "count": 6,
+      "distinct_authors": 6,
+      "distinct_works": 6,
+      "eff_rels": [
+        0.728,
+        0.689,
+        0.693,
+        0.681,
+        0.723,
+        0.682
+      ],
+      "fragments": [
+        {
+          "author": "Jiddu Krishnamurti",
+          "work": "Krishnamurti: Reflections on the Self",
+          "eff_rel": 0.728,
+          "q_sim": 0.728,
+          "mode": "ANN"
+        },
+        {
+          "author": "Robert Greene",
+          "work": "The Laws of Human Nature",
+          "eff_rel": 0.689,
+          "q_sim": 0.689,
+          "mode": "ANN"
+        },
+        {
+          "author": "Neil Strauss",
+          "work": "The Truth",
+          "eff_rel": 0.693,
+          "q_sim": 0.693,
+          "mode": "ANN"
+        },
+        {
+          "author": "Charles T. Munger",
+          "work": "Poor Charlie\u2019s Almanack: The Essential Wit and Wisdom of Charles T. Munger",
+          "eff_rel": 0.681,
+          "q_sim": 0.681,
+          "mode": "ANN"
+        },
+        {
+          "author": "Alan Watts",
+          "work": "Out of Your Mind",
+          "eff_rel": 0.723,
+          "q_sim": 0.723,
+          "mode": "ANN"
+        },
+        {
+          "author": "Fyodor Dostoyevsky",
+          "work": "Crime and Punishment",
+          "eff_rel": 0.682,
+          "q_sim": 0.682,
+          "mode": "ANN"
+        }
+      ]
+    },
+    "0.7": {
+      "count": 6,
+      "distinct_authors": 5,
+      "distinct_works": 6,
+      "eff_rels": [
+        0.728,
+        0.715,
+        0.703,
+        0.723,
+        0.702,
+        0.722
+      ],
+      "fragments": [
+        {
+          "author": "Jiddu Krishnamurti",
+          "work": "Krishnamurti: Reflections on the Self",
+          "eff_rel": 0.728,
+          "q_sim": 0.728,
+          "mode": "ANN"
+        },
+        {
+          "author": "Robert Greene",
+          "work": "The Laws of Human Nature",
+          "eff_rel": 0.715,
+          "q_sim": 0.715,
+          "mode": "ANN"
+        },
+        {
+          "author": "Neil Strauss",
+          "work": "The Truth",
+          "eff_rel": 0.703,
+          "q_sim": 0.703,
+          "mode": "ANN"
+        },
+        {
+          "author": "Alan Watts",
+          "work": "Out of Your Mind",
+          "eff_rel": 0.723,
+          "q_sim": 0.723,
+          "mode": "ANN"
+        },
+        {
+          "author": "Robert Greene",
+          "work": "The Daily Laws: 366 Meditations on Power, Seduction, Mastery, Strategy, and Human Nature",
+          "eff_rel": 0.702,
+          "q_sim": 0.702,
+          "mode": "ANN"
+        },
+        {
+          "author": "Eckhart Tolle",
+          "work": "The Essential Eckhart Tolle",
+          "eff_rel": 0.722,
+          "q_sim": 0.722,
+          "mode": "ANN"
+        }
+      ]
+    },
+    "0.72": {
+      "count": 3,
+      "distinct_authors": 3,
+      "distinct_works": 3,
+      "eff_rels": [
+        0.728,
+        0.723,
+        0.722
+      ],
+      "fragments": [
+        {
+          "author": "Jiddu Krishnamurti",
+          "work": "Krishnamurti: Reflections on the Self",
+          "eff_rel": 0.728,
+          "q_sim": 0.728,
+          "mode": "ANN"
+        },
+        {
+          "author": "Alan Watts",
+          "work": "Out of Your Mind",
+          "eff_rel": 0.723,
+          "q_sim": 0.723,
+          "mode": "ANN"
+        },
+        {
+          "author": "Eckhart Tolle",
+          "work": "The Essential Eckhart Tolle",
+          "eff_rel": 0.722,
+          "q_sim": 0.722,
+          "mode": "ANN"
+        }
+      ]
+    }
+  },
+  "Prior Synthesis Inquiry": {
+    "0.0": {
+      "count": 6,
+      "distinct_authors": 5,
+      "distinct_works": 6,
+      "eff_rels": [
+        0.869,
+        0.723,
+        0.835,
+        0.789,
+        0.726,
+        0.706
+      ],
+      "fragments": [
+        {
+          "author": "Professor Patrick Grim",
+          "work": "The Philosopher\u2019s Toolkit: How to Be the Most Rational Person in Any Room",
+          "eff_rel": 0.869,
+          "q_sim": 0.699,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "[Prior Synthesis]",
+          "work": "Summarize the arguments made against the modern school system and industrial\u2026",
+          "eff_rel": 0.723,
+          "q_sim": 0.538,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "Nassim Nicholas Taleb",
+          "work": "Fooled by Randomness",
+          "eff_rel": 0.835,
+          "q_sim": 0.655,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "[Prior Synthesis]",
+          "work": "probability and personal opinions ie not feeling to explain yourself and the\u2026",
+          "eff_rel": 0.789,
+          "q_sim": 0.649,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "Robert Greene",
+          "work": "The Laws of Human Nature",
+          "eff_rel": 0.726,
+          "q_sim": 0.726,
+          "mode": "ANN"
+        },
+        {
+          "author": "Titus Winters, Tom Manshreck, Hyrum Wright",
+          "work": "Software Engineering at Google: Lessons Learned from Programming Over Time",
+          "eff_rel": 0.706,
+          "q_sim": 0.706,
+          "mode": "ANN"
+        }
+      ]
+    },
+    "0.65": {
+      "count": 6,
+      "distinct_authors": 5,
+      "distinct_works": 6,
+      "eff_rels": [
+        0.869,
+        0.723,
+        0.835,
+        0.789,
+        0.726,
+        0.706
+      ],
+      "fragments": [
+        {
+          "author": "Professor Patrick Grim",
+          "work": "The Philosopher\u2019s Toolkit: How to Be the Most Rational Person in Any Room",
+          "eff_rel": 0.869,
+          "q_sim": 0.699,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "[Prior Synthesis]",
+          "work": "Summarize the arguments made against the modern school system and industrial\u2026",
+          "eff_rel": 0.723,
+          "q_sim": 0.538,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "Nassim Nicholas Taleb",
+          "work": "Fooled by Randomness",
+          "eff_rel": 0.835,
+          "q_sim": 0.655,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "[Prior Synthesis]",
+          "work": "probability and personal opinions ie not feeling to explain yourself and the\u2026",
+          "eff_rel": 0.789,
+          "q_sim": 0.649,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "Robert Greene",
+          "work": "The Laws of Human Nature",
+          "eff_rel": 0.726,
+          "q_sim": 0.726,
+          "mode": "ANN"
+        },
+        {
+          "author": "Titus Winters, Tom Manshreck, Hyrum Wright",
+          "work": "Software Engineering at Google: Lessons Learned from Programming Over Time",
+          "eff_rel": 0.706,
+          "q_sim": 0.706,
+          "mode": "ANN"
+        }
+      ]
+    },
+    "0.68": {
+      "count": 6,
+      "distinct_authors": 5,
+      "distinct_works": 6,
+      "eff_rels": [
+        0.869,
+        0.723,
+        0.835,
+        0.789,
+        0.726,
+        0.706
+      ],
+      "fragments": [
+        {
+          "author": "Professor Patrick Grim",
+          "work": "The Philosopher\u2019s Toolkit: How to Be the Most Rational Person in Any Room",
+          "eff_rel": 0.869,
+          "q_sim": 0.699,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "[Prior Synthesis]",
+          "work": "Summarize the arguments made against the modern school system and industrial\u2026",
+          "eff_rel": 0.723,
+          "q_sim": 0.538,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "Nassim Nicholas Taleb",
+          "work": "Fooled by Randomness",
+          "eff_rel": 0.835,
+          "q_sim": 0.655,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "[Prior Synthesis]",
+          "work": "probability and personal opinions ie not feeling to explain yourself and the\u2026",
+          "eff_rel": 0.789,
+          "q_sim": 0.649,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "Robert Greene",
+          "work": "The Laws of Human Nature",
+          "eff_rel": 0.726,
+          "q_sim": 0.726,
+          "mode": "ANN"
+        },
+        {
+          "author": "Titus Winters, Tom Manshreck, Hyrum Wright",
+          "work": "Software Engineering at Google: Lessons Learned from Programming Over Time",
+          "eff_rel": 0.706,
+          "q_sim": 0.706,
+          "mode": "ANN"
+        }
+      ]
+    },
+    "0.7": {
+      "count": 6,
+      "distinct_authors": 5,
+      "distinct_works": 6,
+      "eff_rels": [
+        0.869,
+        0.723,
+        0.835,
+        0.789,
+        0.726,
+        0.706
+      ],
+      "fragments": [
+        {
+          "author": "Professor Patrick Grim",
+          "work": "The Philosopher\u2019s Toolkit: How to Be the Most Rational Person in Any Room",
+          "eff_rel": 0.869,
+          "q_sim": 0.699,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "[Prior Synthesis]",
+          "work": "Summarize the arguments made against the modern school system and industrial\u2026",
+          "eff_rel": 0.723,
+          "q_sim": 0.538,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "Nassim Nicholas Taleb",
+          "work": "Fooled by Randomness",
+          "eff_rel": 0.835,
+          "q_sim": 0.655,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "[Prior Synthesis]",
+          "work": "probability and personal opinions ie not feeling to explain yourself and the\u2026",
+          "eff_rel": 0.789,
+          "q_sim": 0.649,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "Robert Greene",
+          "work": "The Laws of Human Nature",
+          "eff_rel": 0.726,
+          "q_sim": 0.726,
+          "mode": "ANN"
+        },
+        {
+          "author": "Titus Winters, Tom Manshreck, Hyrum Wright",
+          "work": "Software Engineering at Google: Lessons Learned from Programming Over Time",
+          "eff_rel": 0.706,
+          "q_sim": 0.706,
+          "mode": "ANN"
+        }
+      ]
+    },
+    "0.72": {
+      "count": 6,
+      "distinct_authors": 5,
+      "distinct_works": 6,
+      "eff_rels": [
+        0.869,
+        0.723,
+        0.835,
+        0.789,
+        0.726,
+        0.731
+      ],
+      "fragments": [
+        {
+          "author": "Professor Patrick Grim",
+          "work": "The Philosopher\u2019s Toolkit: How to Be the Most Rational Person in Any Room",
+          "eff_rel": 0.869,
+          "q_sim": 0.699,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "[Prior Synthesis]",
+          "work": "Summarize the arguments made against the modern school system and industrial\u2026",
+          "eff_rel": 0.723,
+          "q_sim": 0.538,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "Nassim Nicholas Taleb",
+          "work": "Fooled by Randomness",
+          "eff_rel": 0.835,
+          "q_sim": 0.655,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "[Prior Synthesis]",
+          "work": "probability and personal opinions ie not feeling to explain yourself and the\u2026",
+          "eff_rel": 0.789,
+          "q_sim": 0.649,
+          "mode": "GRAPH_BRIDGE"
+        },
+        {
+          "author": "Robert Greene",
+          "work": "The Laws of Human Nature",
+          "eff_rel": 0.726,
+          "q_sim": 0.726,
+          "mode": "ANN"
+        },
+        {
+          "author": "Neal Ford, Mark Richards",
+          "work": "Fundamentals of Software Architecture (2nd Edition)",
+          "eff_rel": 0.731,
+          "q_sim": 0.731,
+          "mode": "ANN"
+        }
+      ]
+    }
+  }
+}

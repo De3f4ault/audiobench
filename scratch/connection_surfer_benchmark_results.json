@@ -1,0 +1,332 @@
+{
+  "suite_1_length_dynamics": {
+    "total_sweep_chunks": 35666,
+    "length_buckets": {
+      "< 40": 228,
+      "40-79": 684,
+      "80-119": 1018,
+      "120-199": 1961,
+      "200-499": 4700,
+      "500+": 27075
+    },
+    "short_count_available": 1917,
+    "subst_count_available": 2000,
+    "sample_size": 300,
+    "within_short_stats": {
+      "mean": 0.6095410585403442,
+      "std": 0.05059148743748665,
+      "median": 0.6111520528793335,
+      "p75": 0.6438451558351517,
+      "p90": 0.6721513152122498,
+      "p95": 0.6890963047742844,
+      "p99": 0.7223736423254015,
+      "max": 0.8165476322174072,
+      "pct_above_078": 0.024526198439241916,
+      "pct_above_082": 0.0,
+      "pct_above_085": 0.0,
+      "pct_above_090": 0.0
+    },
+    "within_subst_stats": {
+      "mean": 0.6276659965515137,
+      "std": 0.06304764002561569,
+      "median": 0.620629072189331,
+      "p75": 0.6643246859312057,
+      "p90": 0.7142413914203644,
+      "p95": 0.7457873493432998,
+      "p99": 0.7960581374168396,
+      "max": 1.0,
+      "pct_above_078": 1.7480490523968786,
+      "pct_above_082": 0.3701226309921962,
+      "pct_above_085": 0.10702341137123746,
+      "pct_above_090": 0.0379041248606466
+    },
+    "cross_stats": {
+      "mean": 0.5876435041427612,
+      "std": 0.04905331879854202,
+      "median": 0.5879049301147461,
+      "p75": 0.6199526786804199,
+      "p90": 0.648879450559616,
+      "p95": 0.6672823280096054,
+      "p99": 0.7027554988861082,
+      "max": 0.9733805656433105,
+      "pct_above_078": 0.015555555555555557,
+      "pct_above_082": 0.0033333333333333335,
+      "pct_above_085": 0.0033333333333333335,
+      "pct_above_090": 0.0022222222222222222
+    },
+    "literal_matches": [
+      [
+        36070,
+        "So.",
+        3
+      ],
+      [
+        43400,
+        "Well,",
+        5
+      ],
+      [
+        53620,
+        "That's right.",
+        13
+      ],
+      [
+        54431,
+        "So, also. .",
+        11
+      ],
+      [
+        55615,
+        ".",
+        1
+      ],
+      [
+        55663,
+        ".",
+        1
+      ],
+      [
+        81686,
+        "Right. Right. Right.",
+        20
+      ],
+      [
+        94053,
+        ".",
+        1
+      ]
+    ]
+  },
+  "suite_2_yield_by_threshold": {
+    "0.7": {
+      "pair_count": 71903,
+      "pct_of_all_pairs": 4.172411471969992
+    },
+    "0.72": {
+      "pair_count": 41829,
+      "pct_of_all_pairs": 2.4272672831597126
+    },
+    "0.75": {
+      "pair_count": 18914,
+      "pct_of_all_pairs": 1.0975479546171987
+    },
+    "0.78": {
+      "pair_count": 8638,
+      "pct_of_all_pairs": 0.5012487697992684
+    },
+    "0.8": {
+      "pair_count": 4958,
+      "pct_of_all_pairs": 0.28770449185746383
+    },
+    "0.82": {
+      "pair_count": 2603,
+      "pct_of_all_pairs": 0.15104775964198838
+    },
+    "0.85": {
+      "pair_count": 845,
+      "pct_of_all_pairs": 0.04903394425565893
+    },
+    "0.88": {
+      "pair_count": 205,
+      "pct_of_all_pairs": 0.011895808961432046
+    },
+    "0.9": {
+      "pair_count": 57,
+      "pct_of_all_pairs": 0.0033076151746420815
+    }
+  },
+  "suite_3_waterfall": {
+    "default_078_cap5": {
+      "threshold": 0.78,
+      "cap": 5,
+      "total_raw_pairs": 8638,
+      "skipped_short": 0,
+      "skipped_same_work": 8313,
+      "skipped_same_file_null_work": 0,
+      "skipped_same_source_total": 8313,
+      "skipped_boilerplate": 0,
+      "skipped_cap": 253,
+      "edges_written": 72,
+      "survival_rate_pct": 0.8335262792313036
+    },
+    "strict_085_cap5": {
+      "threshold": 0.85,
+      "cap": 5,
+      "total_raw_pairs": 845,
+      "skipped_short": 0,
+      "skipped_same_work": 845,
+      "skipped_same_file_null_work": 0,
+      "skipped_same_source_total": 845,
+      "skipped_boilerplate": 0,
+      "skipped_cap": 0,
+      "edges_written": 0,
+      "survival_rate_pct": 0.0
+    },
+    "default_078_cap3": {
+      "threshold": 0.78,
+      "cap": 3,
+      "total_raw_pairs": 8638,
+      "skipped_short": 0,
+      "skipped_same_work": 8313,
+      "skipped_same_file_null_work": 0,
+      "skipped_same_source_total": 8313,
+      "skipped_boilerplate": 0,
+      "skipped_cap": 273,
+      "edges_written": 52,
+      "survival_rate_pct": 0.6019912016670526
+    },
+    "default_078_nocap": {
+      "threshold": 0.78,
+      "cap": 999999,
+      "total_raw_pairs": 8638,
+      "skipped_short": 0,
+      "skipped_same_work": 8313,
+      "skipped_same_file_null_work": 0,
+      "skipped_same_source_total": 8313,
+      "skipped_boilerplate": 0,
+      "skipped_cap": 0,
+      "edges_written": 325,
+      "survival_rate_pct": 3.7624450104190785
+    }
+  },
+  "suite_4_hnsw_parity": {
+    "threshold": 0.78,
+    "sample_size": 1857,
+    "k_query": 11,
+    "hnsw_latency_sec": 1.7345097309953417,
+    "exact_latency_sec": 0.26451615800033323,
+    "speedup_ratio": 0.15250197405842264,
+    "exact_pairs_within_sample": 8638,
+    "hnsw_pairs_within_sample": 3335,
+    "hnsw_pairs_external_neighbors": 5045,
+    "total_hnsw_pairs_found": 8380,
+    "intersection_count": 3335,
+    "missed_by_hnsw_count": 5303,
+    "recall_within_sample_pct": 38.60847418383885,
+    "mean_abs_sim_diff": 2.262831806600362e-07,
+    "max_abs_sim_diff": 1.0132789611816406e-06
+  },
+  "suite_5_graph_topography": {
+    "total_semantic_edges": 27178,
+    "total_distinct_nodes": 17612,
+    "total_degree_stats": {
+      "min": 1,
+      "mean": 3.086304792187145,
+      "median": 2.0,
+      "p75": 4.0,
+      "p90": 6.0,
+      "p95": 8.0,
+      "p99": 16.0,
+      "max": 70
+    },
+    "inbound_degree_stats": {
+      "min": 0,
+      "mean": 1.5431523960935725,
+      "median": 1.0,
+      "p75": 2.0,
+      "p90": 4.0,
+      "p95": 6.0,
+      "p99": 12.0,
+      "max": 65
+    },
+    "outbound_degree_stats": {
+      "min": 0,
+      "mean": 1.5431523960935725,
+      "median": 2.0,
+      "p75": 2.0,
+      "p90": 2.0,
+      "p95": 3.0,
+      "p99": 5.0,
+      "max": 10
+    },
+    "top_10_hubs": [
+      {
+        "node_id": 78186,
+        "degree": 70,
+        "graph_role": "sweep_chunk",
+        "char_len": 1668,
+        "snippet": "Growth can add to the value when the return on invested capital is above average",
+        "work_title": "The Warren Buffett Way (3rd Edition)"
+      },
+      {
+        "node_id": 92723,
+        "degree": 57,
+        "graph_role": "sweep_chunk",
+        "char_len": 1603,
+        "snippet": "Unfortunately, these tickets are not even worth the paper they are printed on. T",
+        "work_title": "A Random Walk Down Wall Street, 12th Edition: The Time Tested Strategy for Successful Investing"
+      },
+      {
+        "node_id": 78049,
+        "degree": 57,
+        "graph_role": "sweep_chunk",
+        "char_len": 1560,
+        "snippet": "Stock prices skyrocket fora little reason, then plummet just as quickly. People ",
+        "work_title": "The Warren Buffett Way (3rd Edition)"
+      },
+      {
+        "node_id": 83297,
+        "degree": 48,
+        "graph_role": "sweep_chunk",
+        "char_len": 1533,
+        "snippet": "The development team has to struggle for what they believe to be best for the co",
+        "work_title": "Clean Architecture: A Craftsman's Guide to Software Structure and Design"
+      },
+      {
+        "node_id": 82654,
+        "degree": 45,
+        "graph_role": "sweep_chunk",
+        "char_len": 1335,
+        "snippet": "But if lacking emotions about the strategy or the stocks you own increases the o",
+        "work_title": "The Psychology of Money: Timeless Lessons on Wealth, Greed, and Happiness"
+      },
+      {
+        "node_id": 82490,
+        "degree": 42,
+        "graph_role": "sweep_chunk",
+        "char_len": 489,
+        "snippet": "Later that he went broke. The promise of this book is that doing well with money",
+        "work_title": "The Psychology of Money: Timeless Lessons on Wealth, Greed, and Happiness"
+      },
+      {
+        "node_id": 39336,
+        "degree": 42,
+        "graph_role": "sweep_chunk",
+        "char_len": 1433,
+        "snippet": "including an elegant logo ofa bitten apple they'd commissioned froma marketing f",
+        "work_title": "Source Code"
+      },
+      {
+        "node_id": 37561,
+        "degree": 36,
+        "graph_role": "sweep_chunk",
+        "char_len": 217,
+        "snippet": "Think about such things. Whatever you have learned, or received, or heard from m",
+        "work_title": "Scriptural Readings on Divine Protection and Strength"
+      },
+      {
+        "node_id": 82670,
+        "degree": 34,
+        "graph_role": "sweep_chunk",
+        "char_len": 1622,
+        "snippet": "Few of them actually work. Graham advocated purchasing stocks trading for less t",
+        "work_title": "The Psychology of Money: Timeless Lessons on Wealth, Greed, and Happiness"
+      },
+      {
+        "node_id": 78320,
+        "degree": 34,
+        "graph_role": "sweep_chunk",
+        "char_len": 1626,
+        "snippet": "Index strategists, for their part, have history on their side. Annually, from 19",
+        "work_title": "The Warren Buffett Way (3rd Edition)"
+      }
+    ],
+    "same_work_edge_count": 0,
+    "same_audio_file_edge_count": 0,
+    "same_work_pct": 0.0,
+    "same_audio_file_pct": 0.0,
+    "boilerplate_edge_count": 21,
+    "boilerplate_edge_pct": 0.07726837883582309
+  },
+  "total_runtime_seconds": 11.364214053995966
+}
